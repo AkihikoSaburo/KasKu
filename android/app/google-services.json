@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "922223494291",
+    "project_id": "nasikepal-kasku",
+    "storage_bucket": "nasikepal-kasku.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:922223494291:android:7a349856766357cde6f966",
+        "android_client_info": {
+          "package_name": "com.nasikepal.kasku"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_qaLWBIfECd4KdSs4n8fIsmsFhIMunNY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
