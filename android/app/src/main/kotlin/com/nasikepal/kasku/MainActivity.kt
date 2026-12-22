@@ -1,4 +1,4 @@
-package com.example.kasku
+package com.nasikepal.kasku
 
 import io.flutter.embedding.android.FlutterActivity
 
