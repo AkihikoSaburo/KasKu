@@ -16,11 +16,6 @@ class AppTheme {
 
   static const String fontFamily = 'PlusJakartaSans';
 
-  /// LAMA: dipakai halaman yang belum diredesign. Halaman baru memakai
-  /// `KasKuColors.of(context)` supaya ikut mode gelap.
-  static const Color incomeColor = Color(0xFF15803D);
-  static const Color expenseColor = Color(0xFFE11D48);
-
   static ThemeData light([ColorScheme? dynamicScheme]) =>
       _build(_scheme(dynamicScheme, Brightness.light));
   static ThemeData dark([ColorScheme? dynamicScheme]) =>
