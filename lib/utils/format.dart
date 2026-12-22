@@ -18,6 +18,20 @@ final NumberFormat _rupiah =
 /// 1500000 -> "Rp1.500.000"
 String formatRupiah(double value) => _rupiah.format(value);
 
+final NumberFormat _compactNumber = NumberFormat('#,##0.#', 'id_ID');
+
+/// Rupiah ringkas untuk ruang sempit: 1500000 -> "Rp1,5 jt",
+/// 937000 -> "Rp937rb", 950 -> "Rp950".
+String formatRupiahCompact(double value) {
+  final sign = value < 0 ? '-' : '';
+  final v = value.abs();
+  // Ambang 999.950 dst. supaya pembulatan tidak menghasilkan "1.000rb".
+  if (v >= 999950000) return '${sign}Rp${_compactNumber.format(v / 1e9)} M';
+  if (v >= 999950) return '${sign}Rp${_compactNumber.format(v / 1e6)} jt';
+  if (v >= 1e3) return '${sign}Rp${_compactNumber.format(v / 1e3)}rb';
+  return '$sign${formatRupiah(v)}';
+}
+
 /// Format nominal dalam mata uang apa pun. IDR tanpa desimal, lainnya 2 desimal.
 String formatMoney(double value, String currency) {
   if (currency == 'IDR') return formatRupiah(value);
