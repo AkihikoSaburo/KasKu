@@ -35,7 +35,9 @@ class InMemoryTransactionRepository implements TransactionRepository {
     return InMemoryTransactionRepository([
       tx(1500000, 'kiriman', TransactionType.income, day(1),
           note: 'Kiriman orang tua'),
-      tx(700000, 'kos', TransactionType.expense, day(2), note: 'Bayar kos'),
+      // id tetap supaya cocok dengan contoh pengeluaran wajib "Bayar kos".
+      tx(700000, 'kos', TransactionType.expense, day(2), note: 'Bayar kos')
+          .copyWith(id: 'sample-kos'),
       tx(45000, 'makan', TransactionType.expense, day(3)),
       tx(30000, 'transport', TransactionType.expense, day(4)),
       tx(10, 'hiburan', TransactionType.expense, day(5),

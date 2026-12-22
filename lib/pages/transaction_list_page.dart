@@ -9,6 +9,7 @@ import '../utils/category_icons.dart';
 import '../utils/format.dart';
 import '../widgets/month_selector.dart';
 import '../widgets/status_views.dart';
+import 'recurring_expense_page.dart';
 import 'transaction_detail_page.dart';
 import 'transaction_form_page.dart';
 
@@ -18,7 +19,20 @@ class TransactionListPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Transaksi')),
+      appBar: AppBar(
+        title: const Text('Transaksi'),
+        actions: [
+          IconButton(
+            tooltip: 'Pengeluaran wajib',
+            icon: const Icon(Icons.event_repeat),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RecurringExpensePage(),
+              ),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'fab-transactions',
         tooltip: 'Tambah transaksi',
