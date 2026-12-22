@@ -8,12 +8,14 @@ import 'package:kasku/pages/transaction_detail_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_budget_repository.dart';
+import '../helpers/fake_recurring_expense_repository.dart';
 import '../helpers/fake_transaction_repository.dart';
 
 Widget buildApp({bool loggedIn = true, Widget child = const KasKuApp()}) {
   return AppProviders(
     transactionRepository: FakeTransactionRepository(),
     budgetRepository: FakeBudgetRepository(),
+    recurringExpenseRepository: FakeRecurringExpenseRepository(),
     // Tidak ada request jaringan sungguhan di test.
     httpClient: MockClient((_) async => http.Response('{}', 500)),
     startLoggedIn: loggedIn,
