@@ -223,9 +223,14 @@ class _BalanceCard extends StatelessWidget {
         final usedRatio = data.income > 0
             ? data.expense / data.income
             : (data.expense > 0 ? double.infinity : 0.0);
+        // Label pendek agar muat di samping pill "Aman"; pembaca layar tetap
+        // mendapat kalimat lengkap lewat [usedSemantics].
         final usedLabel = data.income > 0
-            ? '${(usedRatio * 100).round()}% pemasukan terpakai'
+            ? '${(usedRatio * 100).round()}% terpakai'
             : 'Belum ada pemasukan';
+        final usedSemantics = data.income > 0
+            ? '${(usedRatio * 100).round()}% pemasukan terpakai'
+            : usedLabel;
         final safe = data.balance - unpaid;
 
         return ClipRRect(
@@ -327,6 +332,8 @@ class _BalanceCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               usedLabel,
+                              semanticsLabel: usedSemantics,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: text.bodySmall?.copyWith(
                                 color: _onDarkMuted,
