@@ -20,8 +20,8 @@ import '../widgets/status_views.dart';
 import 'home_shell.dart';
 import 'transaction_form_page.dart';
 
-/// Beranda: ringkasan saldo, peringatan anggaran, pengeluaran per kategori,
-/// tagihan bulan ini, dan laporan bulanan.
+/// Beranda: ringkasan saldo, pengeluaran wajib, peringatan anggaran,
+/// pengeluaran per kategori, dan laporan bulanan.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
@@ -31,39 +31,45 @@ class DashboardPage extends StatelessWidget {
       floatingActionButton: FloatingActionButton(
         heroTag: 'fab-dashboard',
         tooltip: 'Tambah transaksi',
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const TransactionFormPage(),
-        )),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const TransactionFormPage()),
+        ),
         child: const Icon(Icons.add),
       ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
           onRefresh: () => context.read<TransactionState>().loadMonth(),
-          child: ListView(
+          // Bukan ListView: semua bagian dibangun sekaligus (isinya sedikit),
+          // jadi kartu peringatan di bawah lipatan tetap ada di pohon widget.
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            children: const [
-              _Header(),
-              SizedBox(height: 16),
-              MonthFilter(),
-              SizedBox(height: 16),
-              _BalanceCard(),
-              _AlertSlot(),
-              SizedBox(height: 24),
-              _SectionHeader(
-                title: 'Pengeluaran per kategori',
-                action: 'Detail',
-                tab: HomeTabs.anggaran,
-              ),
-              SizedBox(height: 12),
-              _ExpenseByCategoryCard(),
-              SizedBox(height: 24),
-              _BillsHeader(),
-              SizedBox(height: 12),
-              RecurringSummaryCard(),
-              SizedBox(height: 16),
-              _ReportCard(),
-            ],
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Header(),
+                SizedBox(height: 16),
+                MonthFilter(),
+                SizedBox(height: 16),
+                _BalanceCard(),
+                SizedBox(height: 24),
+                _BillsHeader(),
+                SizedBox(height: 12),
+                RecurringSummaryCard(),
+                _AlertSlot(),
+                SizedBox(height: 24),
+                _SectionHeader(
+                  title: 'Pengeluaran per kategori',
+                  action: 'Detail',
+                  tab: HomeTabs.anggaran,
+                ),
+                SizedBox(height: 12),
+                _ExpenseByCategoryCard(),
+                SizedBox(height: 16),
+                _ReportCard(),
+              ],
+            ),
           ),
         ),
       ),
@@ -79,8 +85,9 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final email = context.select<AuthState, String?>((s) => s.email);
-    final initial =
-        (email == null || email.isEmpty) ? null : email[0].toUpperCase();
+    final initial = (email == null || email.isEmpty)
+        ? null
+        : email[0].toUpperCase();
 
     return Row(
       children: [
@@ -90,8 +97,9 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 'Ringkasan keuangan',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               Text('KasKu', style: theme.textTheme.headlineSmall),
             ],
@@ -106,9 +114,12 @@ class _Header extends StatelessWidget {
             foregroundColor: scheme.onPrimaryContainer,
             child: initial == null
                 ? const Icon(Icons.person_outline, size: 20)
-                : Text(initial,
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(color: scheme.onPrimaryContainer)),
+                : Text(
+                    initial,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
           ),
         ),
       ],
@@ -135,7 +146,8 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final tabs = HomeTabs.maybeOf(context);
     final onPressed =
-        onAction ?? (tab != null && tabs != null ? () => tabs.goTo(tab!) : null);
+        onAction ??
+        (tab != null && tabs != null ? () => tabs.goTo(tab!) : null);
     return Row(
       children: [
         Expanded(
@@ -153,10 +165,10 @@ class _BillsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _SectionHeader(
-        title: 'Tagihan bulan ini',
-        action: 'Semua',
-        onAction: () => RecurringSummaryCard.open(context),
-      );
+    title: 'Pengeluaran wajib',
+    action: 'Kelola',
+    onAction: () => RecurringSummaryCard.open(context),
+  );
 }
 
 /// Kartu peringatan + jaraknya; tanpa jarak kosong kalau kartu tidak tampil.
@@ -165,8 +177,9 @@ class _AlertSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasOver = context
-        .select<BudgetState, bool>((s) => s.overBudgetCategoryIds.isNotEmpty);
+    final hasOver = context.select<BudgetState, bool>(
+      (s) => s.overBudgetCategoryIds.isNotEmpty,
+    );
     if (!hasOver) return const SizedBox.shrink();
     return const Padding(
       padding: EdgeInsets.only(top: 16),
@@ -187,11 +200,14 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unpaid =
-        context.select<RecurringExpenseState, double>((s) => s.totalUnpaid);
+    final unpaid = context.select<RecurringExpenseState, double>(
+      (s) => s.totalUnpaid,
+    );
 
-    return Selector<TransactionState,
-        ({double income, double expense, double balance, bool loading})>(
+    return Selector<
+      TransactionState,
+      ({double income, double expense, double balance, bool loading})
+    >(
       selector: (_, s) => (
         income: s.totalIncome,
         expense: s.totalExpense,
@@ -242,15 +258,20 @@ class _BalanceCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Text('Saldo bulan ini',
-                              style: text.bodyMedium
-                                  ?.copyWith(color: _onDarkMuted)),
+                          Text(
+                            'Saldo bulan ini',
+                            style: text.bodyMedium?.copyWith(
+                              color: _onDarkMuted,
+                            ),
+                          ),
                           const Spacer(),
                           if (data.loading)
                             const SizedBox.square(
                               dimension: 16,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: _onDark),
+                                strokeWidth: 2,
+                                color: _onDark,
+                              ),
                             ),
                         ],
                       ),
@@ -259,18 +280,23 @@ class _BalanceCard extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(
-                              text: '${data.balance < 0 ? '-' : ''}Rp ',
-                              style: text.titleLarge?.copyWith(
-                                  fontSize: 20, color: _onDark),
-                            ),
-                            TextSpan(
-                              text: _digits(data.balance),
-                              style: text.displayMedium
-                                  ?.copyWith(color: _onDark),
-                            ),
-                          ]),
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${data.balance < 0 ? '-' : ''}Rp ',
+                                style: text.titleLarge?.copyWith(
+                                  fontSize: 20,
+                                  color: _onDark,
+                                ),
+                              ),
+                              TextSpan(
+                                text: _digits(data.balance),
+                                style: text.displayMedium?.copyWith(
+                                  color: _onDark,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -299,27 +325,26 @@ class _BalanceCard extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(usedLabel,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.bodySmall
-                                    ?.copyWith(color: _onDarkMuted)),
-                          ),
-                          const SizedBox(width: 8),
-                          Tooltip(
-                            message: 'Saldo dikurangi tagihan yang belum dibayar',
                             child: Text(
-                              'Aman: ${formatRupiah(safe)}',
+                              usedLabel,
+                              overflow: TextOverflow.ellipsis,
                               style: text.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: safe < 0 ? accents.danger : accents.income,
+                                color: _onDarkMuted,
                               ),
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          _SafePill(
+                            label: 'Aman: ${formatRupiah(safe)}',
+                            color: safe < 0 ? accents.danger : accents.income,
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
                       LinearProgressIndicator(
-                        value: usedRatio.isFinite ? usedRatio.clamp(0.0, 1.0) : 1,
+                        value: usedRatio.isFinite
+                            ? usedRatio.clamp(0.0, 1.0)
+                            : 1,
                         minHeight: 6,
                         borderRadius: BorderRadius.circular(3),
                         color: usedRatio > 1
@@ -343,6 +368,48 @@ class _BalanceCard extends StatelessWidget {
       formatRupiah(value.abs()).replaceFirst('Rp', '').trim();
 }
 
+/// Pill "Aman: Rp…" di hero. Bisa diketuk untuk membuka Pengeluaran wajib.
+class _SafePill extends StatelessWidget {
+  const _SafePill({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Saldo dikurangi pengeluaran wajib yang belum dibayar',
+      child: Semantics(
+        button: true,
+        hint: 'Buka Pengeluaran wajib',
+        child: Material(
+          color: color.withValues(alpha: 0.16),
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => RecurringSummaryCard.open(context),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(fontWeight: FontWeight.w700, color: color),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.chevron_right, size: 14, color: color),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Glow extends StatelessWidget {
   const _Glow({required this.color, required this.size});
 
@@ -357,10 +424,9 @@ class _Glow extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [
-            color.withValues(alpha: 0.45),
-            color.withValues(alpha: 0),
-          ]),
+          gradient: RadialGradient(
+            colors: [color.withValues(alpha: 0.45), color.withValues(alpha: 0)],
+          ),
         ),
       ),
     );
@@ -406,10 +472,13 @@ class _GlassTile extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(label,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.72))),
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+                ),
               ),
             ],
           ),
@@ -419,8 +488,10 @@ class _GlassTile extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               formatRupiah(value),
-              style: text.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w800, color: Colors.white),
+              style: text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
@@ -487,9 +558,12 @@ class _ExpenseByCategoryCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('${rows.length}', style: text.titleLarge),
-                      Text('kategori',
-                          style: text.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        'kategori',
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -498,13 +572,19 @@ class _ExpenseByCategoryCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Total pengeluaran',
-                          style: text.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        'Total pengeluaran',
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(formatRupiah(total), style: text.titleLarge),
+                        child: Text(
+                          formatRupiah(total),
+                          style: text.titleLarge,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Row(
@@ -522,8 +602,9 @@ class _ExpenseByCategoryCard extends StatelessWidget {
                             child: Text(
                               'Terbanyak: ${top.category.name} ${_percent(top.share)}',
                               overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                              style: text.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -616,23 +697,25 @@ class _CategoryRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    // Nama hanya memakai lebar yang dibutuhkan; nominal di
-                    // kanan tidak pernah terpotong.
+                    // Nama + persen dalam satu teks: di layar sempit yang
+                    // terpotong teksnya, nominal di kanan tidak pernah.
                     Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(data.category.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleSmall),
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(
+                            text: data.category.name,
+                            style: text.titleSmall,
                           ),
-                          const SizedBox(width: 6),
-                          Text(_percent(data.share),
-                              style: text.labelMedium
-                                  ?.copyWith(color: scheme.onSurfaceVariant)),
-                        ],
+                          const WidgetSpan(child: SizedBox(width: 6)),
+                          TextSpan(
+                            text: _percent(data.share),
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -658,8 +741,11 @@ class _CategoryRow extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text('Batas ${formatRupiah(data.limit!)}',
-                            overflow: TextOverflow.ellipsis, style: muted),
+                        child: Text(
+                          'Batas ${formatRupiah(data.limit!)}',
+                          overflow: TextOverflow.ellipsis,
+                          style: muted,
+                        ),
                       ),
                       Text(
                         data.isOver
@@ -684,12 +770,16 @@ class _CategoryRow extends StatelessWidget {
                           onTap: () => tabs.goTo(HomeTabs.anggaran),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 2),
-                            child: Text('Atur',
-                                style: text.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: scheme.primary,
-                                )),
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'Atur',
+                              style: text.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: scheme.primary,
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -741,10 +831,12 @@ class _ReportCardState extends State<_ReportCard> {
 
   @override
   Widget build(BuildContext context) {
-    final hasData =
-        context.select<TransactionState, bool>((s) => s.items.isNotEmpty);
+    final hasData = context.select<TransactionState, bool>(
+      (s) => s.items.isNotEmpty,
+    );
     final month = context.select<TransactionState, DateTime>(
-        (s) => s.selectedMonthDate);
+      (s) => s.selectedMonthDate,
+    );
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
@@ -766,8 +858,11 @@ class _ReportCardState extends State<_ReportCard> {
                       color: scheme.primaryContainer,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.send_outlined,
-                        size: 20, color: scheme.onPrimaryContainer),
+                    child: Icon(
+                      Icons.send_outlined,
+                      size: 20,
+                      color: scheme.onPrimaryContainer,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -779,10 +874,7 @@ class _ReportCardState extends State<_ReportCard> {
                       ],
                     ),
                   ),
-                  if (trailing != null) ...[
-                    const SizedBox(width: 8),
-                    trailing,
-                  ],
+                  if (trailing != null) ...[const SizedBox(width: 8), trailing],
                 ],
               ),
               ?below,
@@ -795,8 +887,10 @@ class _ReportCardState extends State<_ReportCard> {
     // Kondisi 1: data kosong.
     if (!hasData) {
       return layout(
-        subtitle: Text('Belum ada transaksi untuk dilaporkan bulan ini.',
-            style: muted),
+        subtitle: Text(
+          'Belum ada transaksi untuk dilaporkan bulan ini.',
+          style: muted,
+        ),
       );
     }
 

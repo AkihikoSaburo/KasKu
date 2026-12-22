@@ -55,7 +55,7 @@ class RecurringExpensePage extends StatelessWidget {
             const EmptyView(
               message: 'Belum ada pengeluaran wajib.\n'
                   'Tambahkan tagihan rutin seperti kos, listrik, atau WiFi.',
-              icon: Icons.event_repeat,
+              icon: Icons.repeat,
             )
           else
             for (final e in expenses) ...[

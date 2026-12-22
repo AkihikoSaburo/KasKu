@@ -29,19 +29,33 @@ class TransactionListPage extends StatelessWidget {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),
-            child: IconButton(
-              tooltip: 'Pengeluaran wajib',
-              style: IconButton.styleFrom(
-                backgroundColor: Theme.of(context).cardTheme.color,
-                side: BorderSide(color: scheme.outlineVariant),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            child: Tooltip(
+              message: 'Pengeluaran wajib',
+              child: FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.primary,
+                  minimumSize: const Size(0, 40),
+                  fixedSize: const Size.fromHeight(40),
+                  padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+                  shape: const StadiumBorder(),
+                  textStyle: Theme.of(context).textTheme.labelLarge,
                 ),
-              ),
-              icon: const Icon(Icons.event_repeat),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RecurringExpensePage(),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RecurringExpensePage(),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.repeat, size: 20),
+                    const SizedBox(width: 6),
+                    // Di layar sempit (< 360) label penuh memotong judul.
+                    Text(MediaQuery.sizeOf(context).width < 360
+                        ? 'Wajib'
+                        : 'Pengeluaran wajib'),
+                  ],
                 ),
               ),
             ),

@@ -6,7 +6,7 @@ import '../state/recurring_expense_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 
-/// Kartu "Tagihan bulan ini" di Beranda: berapa tagihan yang sudah lunas,
+/// Kartu "Pengeluaran wajib" di Beranda: berapa tagihan yang sudah lunas,
 /// sisa tagihan, dan chip tagihan terlambat / segera jatuh tempo.
 ///
 /// Saldo aman (saldo - tagihan belum dibayar) kini tampil di kartu saldo.
@@ -14,9 +14,9 @@ class RecurringSummaryCard extends StatelessWidget {
   const RecurringSummaryCard({super.key});
 
   static void open(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const RecurringExpensePage(),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const RecurringExpensePage()),
+    );
   }
 
   /// Lebih dari ini, segmen diganti bar biasa agar tidak terlalu kecil.
@@ -40,11 +40,13 @@ class RecurringSummaryCard extends StatelessWidget {
           child: active.isEmpty
               ? Row(
                   children: [
-                    Icon(Icons.event_repeat, color: scheme.primary),
+                    Icon(Icons.repeat, color: scheme.primary),
                     const SizedBox(width: 12),
                     const Expanded(
-                      child: Text('Belum ada. Ketuk untuk menambah tagihan '
-                          'rutin seperti kos, listrik, atau WiFi.'),
+                      child: Text(
+                        'Belum ada. Ketuk untuk menambah tagihan '
+                        'rutin seperti kos, listrik, atau WiFi.',
+                      ),
                     ),
                   ],
                 )
@@ -63,8 +65,9 @@ class RecurringSummaryCard extends StatelessWidget {
                               ),
                               Text(
                                 'Sisa tagihan ${formatRupiah(state.totalUnpaid)}',
-                                style: text.bodySmall
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                                style: text.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -100,9 +103,27 @@ class RecurringSummaryCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(3),
                             ),
                           ),
+                        const SizedBox(width: 12),
+                        // Penanda visual saja; seluruh kartu sudah bisa diketuk.
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerLow,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: scheme.onSurface.withValues(alpha: 0.72),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                    if (state.overdue.isNotEmpty || state.dueSoon.isNotEmpty) ...[
+                    if (state.overdue.isNotEmpty ||
+                        state.dueSoon.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,
@@ -167,10 +188,8 @@ class _BillChip extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: foreground,
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: foreground, fontWeight: FontWeight.w700),
             ),
           ),
         ],
