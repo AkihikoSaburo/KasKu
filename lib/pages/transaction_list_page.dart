@@ -7,7 +7,7 @@ import '../state/transaction_state.dart';
 import '../theme.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
-import '../widgets/month_selector.dart';
+import '../widgets/month_filter.dart';
 import '../widgets/status_views.dart';
 import 'recurring_expense_page.dart';
 import 'transaction_detail_page.dart';
@@ -44,8 +44,8 @@ class TransactionListPage extends StatelessWidget {
       body: Column(
         children: [
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
-            child: MonthSelector(),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: MonthFilter(),
           ),
           const Divider(height: 1),
           Expanded(

@@ -10,7 +10,7 @@ import '../state/transaction_state.dart';
 import '../theme.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
-import '../widgets/month_selector.dart';
+import '../widgets/month_filter.dart';
 import '../widgets/status_views.dart';
 import 'recurring_expense_form_page.dart';
 import 'transaction_detail_page.dart';
@@ -44,7 +44,7 @@ class RecurringExpensePage extends StatelessWidget {
       body = ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
-          const MonthSelector(),
+          const MonthFilter(),
           const SizedBox(height: 8),
           const _SummaryCard(),
           const SizedBox(height: 16),

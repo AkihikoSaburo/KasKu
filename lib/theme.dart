@@ -49,6 +49,11 @@ class AppTheme {
     labelSmall: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, height: 1.4),
   );
 
+  /// [_textTheme] + font; dipakai di tema komponen (textStyle tombol, chip,
+  /// AppBar) karena `ThemeData.fontFamily` hanya berlaku untuk `textTheme`.
+  static final TextTheme _fontTextTheme =
+      _textTheme.apply(fontFamily: fontFamily);
+
   static ThemeData _build(ColorScheme scheme) {
     final isDark = scheme.brightness == Brightness.dark;
     // Terang: latar abu lembut + kartu putih. Gelap: kartu sedikit lebih
@@ -68,8 +73,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: _textTheme.headlineSmall!
-            .copyWith(fontFamily: fontFamily, color: scheme.onSurface),
+        titleTextStyle: _fontTextTheme.headlineSmall!.copyWith(color: scheme.onSurface),
       ),
       cardTheme: CardThemeData(
         color: card,
@@ -94,29 +98,29 @@ class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 48),
           shape: stadium,
-          textStyle: _textTheme.labelLarge,
+          textStyle: _fontTextTheme.labelLarge,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 48),
           shape: stadium,
-          textStyle: _textTheme.labelLarge,
+          textStyle: _fontTextTheme.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(textStyle: _textTheme.labelLarge),
+        style: TextButton.styleFrom(textStyle: _fontTextTheme.labelLarge),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           selectedBackgroundColor: scheme.secondaryContainer,
-          textStyle: _textTheme.labelLarge,
+          textStyle: _fontTextTheme.labelLarge,
         ),
       ),
       chipTheme: ChipThemeData(
         shape: stadium,
         side: BorderSide(color: scheme.outlineVariant),
-        labelStyle: _textTheme.labelLarge,
+        labelStyle: _fontTextTheme.labelLarge,
         showCheckmark: false,
       ),
       inputDecorationTheme: InputDecorationTheme(
