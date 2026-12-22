@@ -1,0 +1,109 @@
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'pages/home_shell.dart';
+import 'pages/login_page.dart';
+import 'services/budget_repository.dart';
+import 'services/exchange_rate_service.dart';
+import 'services/report_service.dart';
+import 'services/transaction_repository.dart';
+import 'state/auth_state.dart';
+import 'state/budget_state.dart';
+import 'state/settings_state.dart';
+import 'state/transaction_state.dart';
+import 'theme.dart';
+
+/// Semua Provider aplikasi, diletakkan DI ATAS [MaterialApp].
+///
+/// Repository dan http.Client diterima dari luar (main.dart atau test),
+/// jadi implementasinya bisa diganti tanpa mengubah UI/state.
+class AppProviders extends StatelessWidget {
+  const AppProviders({
+    super.key,
+    required this.transactionRepository,
+    required this.budgetRepository,
+    required this.child,
+    this.httpClient,
+    this.startLoggedIn = false,
+    this.initialMonth,
+  });
+
+  final TransactionRepository transactionRepository;
+  final BudgetRepository budgetRepository;
+  final Widget child;
+
+  /// Kalau null, dibuat `http.Client()` baru dan ditutup saat app dibuang.
+  final http.Client? httpClient;
+  final bool startLoggedIn;
+  final DateTime? initialMonth;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        // --- Service (bukan ChangeNotifier) ---
+        Provider<http.Client>(
+          create: (_) => httpClient ?? http.Client(),
+          dispose: (_, client) {
+            if (httpClient == null) client.close();
+          },
+        ),
+        Provider<ExchangeRateService>(
+          create: (ctx) => ExchangeRateService(ctx.read<http.Client>()),
+        ),
+        Provider<ReportService>(
+          create: (ctx) => ReportService(ctx.read<http.Client>()),
+        ),
+
+        // --- State ---
+        ChangeNotifierProvider<SettingsState>(create: (_) => SettingsState()),
+        ChangeNotifierProvider<AuthState>(
+          create: (_) => AuthState(initiallyLoggedIn: startLoggedIn),
+        ),
+        ChangeNotifierProvider<TransactionState>(
+          create: (_) => TransactionState(
+            transactionRepository,
+            initialMonth: initialMonth,
+          )..loadMonth(),
+        ),
+        // BudgetState mengikuti bulan & pengeluaran dari TransactionState.
+        ChangeNotifierProvider<BudgetState>(
+          create: (ctx) =>
+              BudgetState(budgetRepository)..bindTo(ctx.read<TransactionState>()),
+        ),
+      ],
+      child: child,
+    );
+  }
+}
+
+class KasKuApp extends StatelessWidget {
+  const KasKuApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final themeMode =
+        context.select<SettingsState, ThemeMode>((s) => s.themeMode);
+    return MaterialApp(
+      title: 'KasKu',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
+      home: const AuthSwitch(),
+    );
+  }
+}
+
+/// SEMENTARA: pilih halaman berdasarkan [AuthState.isLoggedIn].
+/// Nanti diganti `AuthGate` berbasis Firebase Auth.
+class AuthSwitch extends StatelessWidget {
+  const AuthSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final loggedIn = context.select<AuthState, bool>((s) => s.isLoggedIn);
+    return loggedIn ? const HomeShell() : const LoginPage();
+  }
+}
