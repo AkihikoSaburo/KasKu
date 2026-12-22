@@ -1,3 +1,4 @@
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -95,13 +96,17 @@ class KasKuApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeMode =
         context.select<SettingsState, ThemeMode>((s) => s.themeMode);
-    return MaterialApp(
-      title: 'KasKu',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: themeMode,
-      home: const AuthSwitch(),
+    // Material You: warna dari wallpaper (Android 12+). Di perangkat/test
+    // tanpa warna dinamis, light/dark bernilai null -> fallback seed indigo.
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) => MaterialApp(
+        title: 'KasKu',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(lightDynamic),
+        darkTheme: AppTheme.dark(darkDynamic),
+        themeMode: themeMode,
+        home: const AuthSwitch(),
+      ),
     );
   }
 }

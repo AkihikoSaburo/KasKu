@@ -53,7 +53,7 @@ void main() {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
-    for (final tab in ['Transaksi', 'Anggaran', 'Pengaturan', 'Dashboard']) {
+    for (final tab in ['Transaksi', 'Anggaran', 'Pengaturan', 'Beranda']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
