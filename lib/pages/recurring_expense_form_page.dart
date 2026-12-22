@@ -6,8 +6,11 @@ import '../models/category.dart';
 import '../models/recurring_expense.dart';
 import '../models/transaction_model.dart';
 import '../state/recurring_expense_state.dart';
+import '../theme.dart';
+import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../widgets/form_fields.dart';
 
 /// Tambah (jika [initial] null) atau edit pengeluaran wajib.
 class RecurringExpenseFormPage extends StatefulWidget {
@@ -32,17 +35,14 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
   late bool _active;
   bool _saving = false;
 
-  /// Dinaikkan saat template dipilih, supaya dropdown (yang memakai
-  /// initialValue) dibuat ulang dengan nilai baru.
-  int _formVersion = 0;
-
   @override
   void initState() {
     super.initState();
     final e = widget.initial;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
-    _amountCtrl =
-        TextEditingController(text: e == null ? '' : e.amount.toStringAsFixed(0));
+    _amountCtrl = TextEditingController(
+      text: e == null ? '' : e.amount.toStringAsFixed(0),
+    );
     _noteCtrl = TextEditingController(text: e?.note ?? '');
     _categoryId = e?.categoryId ?? 'kos';
     _dueDay = e?.dueDay ?? 1;
@@ -62,7 +62,6 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
       _nameCtrl.text = t.name;
       _categoryId = t.categoryId;
       _dueDay = t.dueDay;
-      _formVersion++;
     });
   }
 
@@ -89,10 +88,15 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
       messenger.showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
       return;
     }
-    messenger.showSnackBar(SnackBar(
-        content: Text(widget.isEdit
-            ? '${expense.name} diperbarui'
-            : '${expense.name} ditambahkan')));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          widget.isEdit
+              ? '${expense.name} diperbarui'
+              : '${expense.name} ditambahkan',
+        ),
+      ),
+    );
     navigator.pop();
   }
 
@@ -103,9 +107,10 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
       builder: (ctx) => AlertDialog(
         title: Text('Hapus ${e.name}?'),
         content: const Text(
-            'Riwayat status lunasnya ikut terhapus. Transaksi pembayaran yang '
-            'sudah tercatat tetap ada.\n\nKalau hanya berhenti sementara, '
-            'matikan saja "Aktif".'),
+          'Riwayat status lunasnya ikut terhapus. Transaksi pembayaran yang '
+          'sudah tercatat tetap ada.\n\nKalau hanya berhenti sementara, '
+          'matikan saja "Aktif".',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -125,63 +130,135 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
     navigator.pop();
   }
 
+  Future<void> _pickDueDay() async {
+    final day = await showModalBottomSheet<int>(
+      context: context,
+      builder: (_) => _DueDaySheet(selected: _dueDay),
+    );
+    if (day != null) setState(() => _dueDay = day);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final categories = Category.ofType(TransactionType.expense);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+    final colors = KasKuColors.of(context);
+    // Pola form: halaman berlatar kartu; field & sel berlatar abu lembut.
+    final pageColor = theme.cardTheme.color;
+    final fieldColor = scheme.surfaceContainerLow;
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+    );
+
+    OutlineInputBorder noBorder() => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide.none,
+    );
+    InputDecoration fieldDecoration(String hint, IconData icon) =>
+        InputDecoration(
+          hintText: hint,
+          prefixIcon: Icon(icon, size: 22, color: scheme.onSurfaceVariant),
+          fillColor: fieldColor,
+          counterText: '',
+          border: noBorder(),
+          enabledBorder: noBorder(),
+        );
+    final fieldStyle = text.bodyLarge?.copyWith(fontWeight: FontWeight.w600);
+
     return Scaffold(
+      backgroundColor: pageColor,
       appBar: AppBar(
-        title: Text(widget.isEdit
-            ? 'Edit pengeluaran wajib'
-            : 'Tambah pengeluaran wajib'),
-        actions: [
-          if (widget.isEdit)
-            IconButton(
-              tooltip: 'Hapus',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _delete,
+        backgroundColor: pageColor,
+        centerTitle: true,
+        titleTextStyle: text.titleMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+          color: scheme.onSurface,
+        ),
+        leadingWidth: 64,
+        leading: Center(
+          child: IconButton(
+            constraints: BoxConstraints.tight(const Size.square(44)),
+            tooltip: 'Kembali',
+            style: IconButton.styleFrom(
+              backgroundColor: fieldColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-        ],
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        title: Text(widget.isEdit ? 'Edit tagihan' : 'Tambah tagihan'),
+        // Penyeimbang tombol kembali agar judul benar-benar di tengah.
+        actions: const [SizedBox(width: 64)],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Row(
+            children: [
+              if (widget.isEdit) ...[
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      foregroundColor: colors.dangerText,
+                      side: BorderSide(color: colors.dangerBorder),
+                      shape: buttonShape,
+                    ),
+                    onPressed: _saving ? null : _delete,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Hapus'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: buttonShape,
+                  ),
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 12),
+                            Text('Menyimpan…'),
+                          ],
+                        )
+                      : Text(widget.isEdit ? 'Simpan' : 'Simpan tagihan'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
-            if (!widget.isEdit) ...[
-              Text('Pilih cepat',
-                  style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final t in RecurringExpense.templates)
-                    ActionChip(
-                      label: Text(t.name),
-                      onPressed: () => _applyTemplate(t),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-            TextFormField(
-              controller: _nameCtrl,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Nama tagihan',
-                hintText: 'mis. Bayar kos',
-              ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
+            Text(
+              'Nominal per bulan',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 16),
-            TextFormField(
+            const SizedBox(height: 4),
+            CenteredAmountField(
               controller: _amountCtrl,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Nominal per bulan',
-                prefixText: 'Rp ',
+              leading: Text(
+                'Rp',
+                style: text.titleLarge?.copyWith(fontSize: 20),
               ),
               validator: (v) {
                 final value = parseAmount(v ?? '');
@@ -189,85 +266,243 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey('cat-$_formVersion'),
-                    initialValue: _categoryId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Kategori'),
-                    items: [
-                      for (final c in categories)
-                        DropdownMenuItem(
-                          value: c.id,
-                          child: Row(
-                            children: [
-                              Icon(categoryIcon(c), size: 20),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(c.name,
-                                    overflow: TextOverflow.ellipsis),
-                              ),
-                            ],
-                          ),
+            const SizedBox(height: 24),
+            if (!widget.isEdit) ...[
+              const FieldLabel('Pilih cepat'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final t in RecurringExpense.templates)
+                    _TemplateChip(
+                      label: t.name,
+                      category: Category.byId(t.categoryId),
+                      selected: _nameCtrl.text == t.name,
+                      background: fieldColor,
+                      onTap: () => _applyTemplate(t),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
+            const FieldLabel('Nama tagihan'),
+            TextFormField(
+              controller: _nameCtrl,
+              textInputAction: TextInputAction.next,
+              style: fieldStyle,
+              decoration: fieldDecoration(
+                'Mis. Bayar kos',
+                Icons.receipt_long_outlined,
+              ),
+              onChanged: (_) => setState(() {}), // sorot chip pilih cepat
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
+            ),
+            const SizedBox(height: 20),
+            const FieldLabel('Kategori'),
+            CategoryGrid(
+              categories: Category.ofType(TransactionType.expense),
+              selectedId: _categoryId,
+              cellColor: fieldColor,
+              onSelected: (id) => setState(() => _categoryId = id),
+            ),
+            const SizedBox(height: 20),
+            const FieldLabel('Jatuh tempo'),
+            Material(
+              color: fieldColor,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: _pickDueDay,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.event_outlined,
+                        size: 22,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Tanggal $_dueDay setiap bulan',
+                          overflow: TextOverflow.ellipsis,
+                          style: fieldStyle,
                         ),
+                      ),
+                      Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _categoryId = v);
-                    },
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<int>(
-                    key: ValueKey('day-$_formVersion'),
-                    initialValue: _dueDay,
-                    isExpanded: true,
-                    decoration:
-                        const InputDecoration(labelText: 'Jatuh tempo'),
-                    items: [
-                      for (var d = 1; d <= 28; d++)
-                        DropdownMenuItem(value: d, child: Text('Tgl $d')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _dueDay = v);
-                    },
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Tanggal dibatasi 1–28 supaya ada di setiap bulan.',
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 20),
+            const FieldLabel('Catatan (opsional)'),
+            TextFormField(
+              controller: _noteCtrl,
+              minLines: 1,
+              maxLines: 2,
+              maxLength: 120,
+              textInputAction: TextInputAction.done,
+              style: fieldStyle,
+              decoration: fieldDecoration(
+                'Mis. transfer ke Ibu kos',
+                Icons.edit_outlined,
+              ),
+            ),
+            if (widget.isEdit) ...[
+              const SizedBox(height: 20),
+              Material(
+                color: fieldColor,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  title: Text('Aktif', style: text.titleSmall),
+                  subtitle: Text(
+                    'Matikan jika tagihan ini sedang tidak berlaku',
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  value: _active,
+                  onChanged: (v) => setState(() => _active = v),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Chip "Pilih cepat": ikon kategori + nama template.
+class _TemplateChip extends StatelessWidget {
+  const _TemplateChip({
+    required this.label,
+    required this.category,
+    required this.selected,
+    required this.background,
+    required this.onTap,
+  });
+
+  final String label;
+  final Category category;
+  final bool selected;
+  final Color background;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = categoryColor(context, category);
+    final shape = StadiumBorder(
+      side: selected ? BorderSide(color: accent, width: 1.5) : BorderSide.none,
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? categoryTint(context, category) : background,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(categoryIcon(category), size: 18, color: accent),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sheet pilih tanggal jatuh tempo 1–28 (grid 7 kolom).
+class _DueDaySheet extends StatelessWidget {
+  const _DueDaySheet({required this.selected});
+
+  final int selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Jatuh tempo setiap bulan', style: text.titleMedium),
             const SizedBox(height: 4),
             Text(
               'Tanggal dibatasi 1–28 supaya ada di setiap bulan.',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _noteCtrl,
-              maxLength: 120,
-              decoration: const InputDecoration(
-                labelText: 'Catatan (opsional)',
-                hintText: 'mis. transfer ke Ibu kos',
-              ),
-            ),
-            if (widget.isEdit)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Aktif'),
-                subtitle: const Text(
-                    'Matikan jika tagihan ini sedang tidak berlaku'),
-                value: _active,
-                onChanged: (v) => setState(() => _active = v),
-              ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.save),
-              label: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+            GridView.count(
+              crossAxisCount: 7,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              children: [
+                for (var d = 1; d <= 28; d++)
+                  Semantics(
+                    button: true,
+                    selected: d == selected,
+                    label: 'Tanggal $d',
+                    excludeSemantics: true,
+                    child: Material(
+                      color: d == selected
+                          ? scheme.primary
+                          : scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => Navigator.of(context).pop(d),
+                        child: Center(
+                          child: Text(
+                            '$d',
+                            style: text.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: d == selected
+                                  ? scheme.onPrimary
+                                  : scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),

@@ -9,9 +9,8 @@ import '../state/budget_state.dart';
 import '../state/settings_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
-import '../utils/category_colors.dart';
-import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../widgets/form_fields.dart';
 import '../widgets/status_views.dart';
 
 /// Tambah transaksi (jika [initial] null) atau edit transaksi.
@@ -58,7 +57,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     _currency = t?.currency ?? context.read<SettingsState>().defaultCurrency;
     _date = t?.date ?? DateTime.now();
     _amountCtrl = TextEditingController(
-        text: t == null ? '' : _formatInitialAmount(t.amount));
+      text: t == null ? '' : _formatInitialAmount(t.amount),
+    );
     _noteCtrl = TextEditingController(text: t?.note ?? '');
     if (_currency != 'IDR') _rateFuture = _startRateRequest();
   }
@@ -142,8 +142,13 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     final amountIdr = _amountIdrFor(amount);
     final messenger = ScaffoldMessenger.of(context);
     if (amountIdr == null) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Kurs belum tersedia. Ambil kurs dulu sebelum menyimpan.')));
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Kurs belum tersedia. Ambil kurs dulu sebelum menyimpan.',
+          ),
+        ),
+      );
       return;
     }
 
@@ -191,7 +196,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
     // Peringatan anggaran (hanya relevan jika transaksi ada di bulan yang
     // sedang ditampilkan, karena BudgetState mengikuti bulan itu).
-    final sameMonth = model.date.year == txState.selectedYear &&
+    final sameMonth =
+        model.date.year == txState.selectedYear &&
         model.date.month == txState.selectedMonth;
     if (model.isExpense &&
         sameMonth &&
@@ -199,19 +205,24 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       final name = Category.byId(model.categoryId).name;
       final spent = budgetState.spentFor(model.categoryId);
       final limit = budgetState.budgetFor(model.categoryId)!.limit;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: errorColor,
-        duration: const Duration(seconds: 5),
-        content: Text(
-          'Pengeluaran $name melebihi anggaran! '
-          '${formatRupiah(spent)} dari ${formatRupiah(limit)}',
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: errorColor,
+          duration: const Duration(seconds: 5),
+          content: Text(
+            'Pengeluaran $name melebihi anggaran! '
+            '${formatRupiah(spent)} dari ${formatRupiah(limit)}',
+          ),
         ),
-      ));
+      );
     } else {
-      messenger.showSnackBar(SnackBar(
-          content: Text(widget.isEdit
-              ? 'Transaksi diperbarui'
-              : 'Transaksi disimpan')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isEdit ? 'Transaksi diperbarui' : 'Transaksi disimpan',
+          ),
+        ),
+      );
     }
     navigator.pop();
   }
@@ -230,8 +241,10 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       appBar: AppBar(
         backgroundColor: pageColor,
         centerTitle: true,
-        titleTextStyle: text.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface),
+        titleTextStyle: text.titleMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+          color: scheme.onSurface,
+        ),
         leadingWidth: 64,
         leading: Center(
           child: IconButton(
@@ -240,7 +253,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
             style: IconButton.styleFrom(
               backgroundColor: fieldColor,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).maybePop(),
@@ -255,7 +269,8 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18)),
+                borderRadius: BorderRadius.circular(18),
+              ),
             ),
             onPressed: _saving ? null : _save,
             child: _saving
@@ -281,70 +296,43 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           children: [
             _TypeToggle(value: _type, onChanged: (t) => _onTypeChanged({t})),
             const SizedBox(height: 24),
-            Text('Nominal',
-                textAlign: TextAlign.center,
-                style: text.bodyMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant)),
+            Text(
+              'Nominal',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
             const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _CurrencyChip(
-                  value: _currency,
-                  onChanged: _onCurrencyChanged,
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  // Lebar mengikuti isi, supaya chip + angka tetap di tengah.
-                  child: IntrinsicWidth(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 48),
-                      child: TextFormField(
-                        controller: _amountCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        textInputAction: TextInputAction.next,
-                        style: text.displayMedium,
-                        decoration: InputDecoration(
-                          hintText: '0',
-                          hintStyle: text.displayMedium?.copyWith(
-                              color: scheme.outlineVariant),
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          focusedErrorBorder: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        onChanged: (_) => setState(() {}), // perbarui preview
-                        validator: (v) {
-                          final value = parseAmount(v ?? '');
-                          if (value == null) return 'Masukkan nominal';
-                          if (value <= 0) return 'Nominal harus > 0';
-                          return null;
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            CenteredAmountField(
+              controller: _amountCtrl,
+              leading: _CurrencyChip(
+                value: _currency,
+                onChanged: _onCurrencyChanged,
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}), // perbarui preview
+              validator: (v) {
+                final value = parseAmount(v ?? '');
+                if (value == null) return 'Masukkan nominal';
+                if (value <= 0) return 'Nominal harus > 0';
+                return null;
+              },
             ),
             if (_currency != 'IDR') ...[
               const SizedBox(height: 12),
               Center(child: _buildConversion()),
             ],
             const SizedBox(height: 24),
-            _FieldLabel('Kategori'),
-            _CategoryGrid(
+            FieldLabel('Kategori'),
+            CategoryGrid(
               categories: Category.ofType(_type),
               selectedId: _categoryId,
               cellColor: fieldColor,
               onSelected: (id) => setState(() => _categoryId = id),
             ),
             const SizedBox(height: 20),
-            _FieldLabel('Tanggal'),
+            FieldLabel('Tanggal'),
             Material(
               color: fieldColor,
               borderRadius: BorderRadius.circular(16),
@@ -352,18 +340,26 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 onTap: _pickDate,
                 borderRadius: BorderRadius.circular(16),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.event_outlined,
-                          size: 22, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.event_outlined,
+                        size: 22,
+                        color: scheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(formatLongDate(_date),
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodyLarge
-                                ?.copyWith(fontWeight: FontWeight.w600)),
+                        child: Text(
+                          formatLongDate(_date),
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -371,7 +367,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
               ),
             ),
             const SizedBox(height: 20),
-            _FieldLabel('Catatan (opsional)'),
+            FieldLabel('Catatan (opsional)'),
             TextFormField(
               controller: _noteCtrl,
               minLines: 1,
@@ -381,8 +377,11 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
               style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
               decoration: InputDecoration(
                 hintText: 'Mis. makan siang di kantin',
-                prefixIcon: Icon(Icons.edit_outlined,
-                    size: 22, color: scheme.onSurfaceVariant),
+                prefixIcon: Icon(
+                  Icons.edit_outlined,
+                  size: 22,
+                  color: scheme.onSurfaceVariant,
+                ),
                 fillColor: fieldColor,
                 counterText: '',
                 border: OutlineInputBorder(
@@ -409,13 +408,13 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     final small = theme.textTheme.bodySmall;
 
     Widget pill(List<Widget> children) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: children),
-        );
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
 
     return FutureBuilder<ExchangeRate>(
       future: _rateFuture,
@@ -466,44 +465,25 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
             const SizedBox(width: 8),
             Flexible(
               child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(
-                    text: amount == null || amount <= 0
-                        ? 'Isi nominal'
-                        : '≈ ${formatRupiah(rate.convert(amount, rate.base, 'IDR'))}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(
-                    text: ', 1 ${rate.base} = ${formatRupiah(perUnit)}',
-                  ),
-                ]),
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: amount == null || amount <= 0
+                          ? 'Isi nominal'
+                          : '≈ ${formatRupiah(rate.convert(amount, rate.base, 'IDR'))}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text: ', 1 ${rate.base} = ${formatRupiah(perUnit)}',
+                    ),
+                  ],
+                ),
                 style: small,
               ),
             ),
           ]),
         );
       },
-    );
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        text,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
     );
   }
 }
@@ -521,8 +501,12 @@ class _TypeToggle extends StatelessWidget {
     final scheme = theme.colorScheme;
     final colors = KasKuColors.of(context);
 
-    Widget segment(TransactionType type, String label, IconData icon,
-        Color iconColor) {
+    Widget segment(
+      TransactionType type,
+      String label,
+      IconData icon,
+      Color iconColor,
+    ) {
       final selected = value == type;
       return Expanded(
         child: Semantics(
@@ -550,9 +534,11 @@ class _TypeToggle extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon,
-                      size: 20,
-                      color: selected ? iconColor : scheme.onSurfaceVariant),
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: selected ? iconColor : scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -582,10 +568,18 @@ class _TypeToggle extends StatelessWidget {
       ),
       child: Row(
         children: [
-          segment(TransactionType.expense, 'Pengeluaran', Icons.arrow_upward,
-              colors.danger),
-          segment(TransactionType.income, 'Pemasukan', Icons.arrow_downward,
-              colors.income),
+          segment(
+            TransactionType.expense,
+            'Pengeluaran',
+            Icons.arrow_upward,
+            colors.danger,
+          ),
+          segment(
+            TransactionType.income,
+            'Pemasukan',
+            Icons.arrow_downward,
+            colors.income,
+          ),
         ],
       ),
     );
@@ -620,88 +614,21 @@ class _CurrencyChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(value,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSecondaryContainer,
-                )),
-            Icon(Icons.expand_more,
-                size: 20, color: scheme.onSecondaryContainer),
+            Text(
+              value,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.onSecondaryContainer,
+              ),
+            ),
+            Icon(
+              Icons.expand_more,
+              size: 20,
+              color: scheme.onSecondaryContainer,
+            ),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Grid kategori 3 kolom (pengganti dropdown).
-class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({
-    required this.categories,
-    required this.selectedId,
-    required this.cellColor,
-    required this.onSelected,
-  });
-
-  final List<Category> categories;
-  final String selectedId;
-  final Color cellColor;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.3,
-      children: [
-        for (final c in categories)
-          Builder(builder: (context) {
-            final selected = c.id == selectedId;
-            final accent = categoryColor(context, c);
-            final radius = BorderRadius.circular(16);
-            return Semantics(
-              button: true,
-              selected: selected,
-              child: Material(
-                color: selected ? categoryTint(context, c) : cellColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: radius,
-                  side: selected
-                      ? BorderSide(color: accent, width: 1.5)
-                      : BorderSide.none,
-                ),
-                child: InkWell(
-                  borderRadius: radius,
-                  onTap: () => onSelected(c.id),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(categoryIcon(c), size: 22, color: accent),
-                        const SizedBox(height: 6),
-                        Text(
-                          c.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }),
-      ],
     );
   }
 }

@@ -98,8 +98,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Catatanmu tersimpan di akun ini dan bisa dibuka '
-                        'lagi kapan saja.',
+                        'Cukup email dan password untuk mulai mencatat.',
                         style: text.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
