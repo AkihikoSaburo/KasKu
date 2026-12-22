@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../state/auth_state.dart';
+import '../widgets/auth_field.dart';
 import 'register_page.dart';
 
 /// Validasi bersama untuk login & register.
@@ -55,93 +57,244 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final loading = context.select<AuthState, bool>((s) => s.isLoading);
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(Icons.account_balance_wallet,
-                        size: 64, color: scheme.primary),
-                    const SizedBox(height: 12),
-                    Text(
-                      'KasKu',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const Text(
-                      'Catat keuangan anak kos dengan mudah',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 32),
-                    TextFormField(
-                      controller: _emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.email_outlined),
+    // Latar selalu gelap (mode terang maupun gelap), jadi ikon status bar
+    // selalu terang.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: scheme.onPrimaryFixed,
+        body: Stack(
+          children: [
+            Positioned(
+              top: -60,
+              right: -60,
+              child: _Glow(color: scheme.primary, size: 300, opacity: 0.45),
+            ),
+            Positioned(
+              top: 180,
+              left: -80,
+              child: _Glow(color: scheme.tertiary, size: 220, opacity: 0.25),
+            ),
+            CustomScrollView(
+              slivers: [
+                const SliverToBoxAdapter(child: _Brand()),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.cardTheme.color,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(28),
                       ),
-                      validator: validateEmail,
                     ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordCtrl,
-                      obscureText: _obscure,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const [AutofillHints.password],
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip: _obscure ? 'Tampilkan' : 'Sembunyikan',
-                          icon: Icon(_obscure
-                              ? Icons.visibility
-                              : Icons.visibility_off),
-                          onPressed: () => setState(() => _obscure = !_obscure),
+                    child: SafeArea(
+                      top: false,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                            child: _buildForm(loading, scheme, text),
+                          ),
                         ),
                       ),
-                      validator: validatePassword,
-                      onFieldSubmitted: (_) => _submit(),
                     ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: loading ? null : _submit,
-                      child: loading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Masuk'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildForm(bool loading, ColorScheme scheme, TextTheme text) {
+    return AutofillGroup(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Masuk ke akunmu',
+              style: text.titleLarge?.copyWith(fontSize: 20),
+            ),
+            const SizedBox(height: 16),
+            AuthField(
+              label: 'Email',
+              controller: _emailCtrl,
+              icon: Icons.mail_outline,
+              hint: 'nama@email.com',
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              validator: validateEmail,
+            ),
+            const SizedBox(height: 16),
+            AuthField(
+              label: 'Password',
+              controller: _passwordCtrl,
+              icon: Icons.shield_outlined,
+              hint: 'Minimal 6 karakter',
+              obscureText: _obscure,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              suffix: PasswordVisibilityButton(
+                obscured: _obscure,
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+              validator: validatePassword,
+              onFieldSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 16),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: loading
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: scheme.primary.withValues(alpha: 0.5),
+                          offset: const Offset(0, 6),
+                          blurRadius: 14,
+                          spreadRadius: -6,
+                        ),
+                      ],
+              ),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: loading ? null : _submit,
+                child: loading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Masuk'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Belum punya akun?',
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: loading
-                          ? null
-                          : () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const RegisterPage(),
-                                ),
-                              ),
-                      child: const Text('Belum punya akun? Daftar'),
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(48, 48),
+                    textStyle: text.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
-                  ],
+                  ),
+                  onPressed: loading
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const RegisterPage(),
+                          ),
+                        ),
+                  child: const Text('Daftar'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Logo, nama aplikasi, dan slogan di atas latar gelap.
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 48, 24, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                Icons.account_balance_wallet_outlined,
+                color: scheme.onPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Semantics(
+              header: true,
+              child: Text(
+                'KasKu',
+                style: text.displaySmall?.copyWith(
+                  fontSize: 36,
+                  color: Colors.white,
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            Text(
+              'Catat keuangan anak kos dengan mudah',
+              style: text.bodyLarge?.copyWith(
+                color: Colors.white.withValues(alpha: 0.72),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow({required this.color, required this.size, required this.opacity});
+
+  final Color color;
+  final double size;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              color.withValues(alpha: opacity),
+              color.withValues(alpha: 0),
+            ],
           ),
         ),
       ),
