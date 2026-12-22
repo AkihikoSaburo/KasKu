@@ -8,6 +8,8 @@ import '../services/exchange_rate_service.dart';
 import '../state/budget_state.dart';
 import '../state/settings_state.dart';
 import '../state/transaction_state.dart';
+import '../theme.dart';
+import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
 import '../widgets/status_views.dart';
@@ -216,131 +218,182 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = Category.ofType(_type);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+    // Halaman form berlatar kartu; field & sel kategori berlatar abu lembut.
+    final pageColor = theme.cardTheme.color;
+    final fieldColor = scheme.surfaceContainerLow;
+
     return Scaffold(
+      backgroundColor: pageColor,
       appBar: AppBar(
+        backgroundColor: pageColor,
+        centerTitle: true,
+        titleTextStyle: text.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface),
+        leadingWidth: 64,
+        leading: Center(
+          child: IconButton(
+            constraints: BoxConstraints.tight(const Size.square(44)),
+            tooltip: 'Kembali',
+            style: IconButton.styleFrom(
+              backgroundColor: fieldColor,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
         title: Text(widget.isEdit ? 'Edit transaksi' : 'Tambah transaksi'),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
+            ),
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 12),
+                      Text('Menyimpan…'),
+                    ],
+                  )
+                : Text(widget.isEdit ? 'Simpan perubahan' : 'Simpan transaksi'),
+          ),
+        ),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
-            SegmentedButton<TransactionType>(
-              segments: const [
-                ButtonSegment(
-                  value: TransactionType.expense,
-                  label: Text('Pengeluaran'),
-                ),
-                ButtonSegment(
-                  value: TransactionType.income,
-                  label: Text('Pemasukan'),
-                ),
-              ],
-              showSelectedIcon: false,
-              selected: {_type},
-              onSelectionChanged: _onTypeChanged,
-            ),
-            const SizedBox(height: 16),
+            _TypeToggle(value: _type, onChanged: (t) => _onTypeChanged({t})),
+            const SizedBox(height: 24),
+            Text('Nominal',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 4),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: TextFormField(
-                    controller: _amountCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Nominal'),
-                    onChanged: (_) => setState(() {}), // perbarui preview
-                    validator: (v) {
-                      final value = parseAmount(v ?? '');
-                      if (value == null) return 'Masukkan nominal';
-                      if (value <= 0) return 'Nominal harus > 0';
-                      return null;
-                    },
-                  ),
+                _CurrencyChip(
+                  value: _currency,
+                  onChanged: _onCurrencyChanged,
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _currency,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Mata uang'),
-                    items: [
-                      for (final c in kSupportedCurrencies)
-                        DropdownMenuItem(value: c, child: Text(c)),
-                    ],
-                    onChanged: _onCurrencyChanged,
+                Flexible(
+                  // Lebar mengikuti isi, supaya chip + angka tetap di tengah.
+                  child: IntrinsicWidth(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 48),
+                      child: TextFormField(
+                        controller: _amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        textInputAction: TextInputAction.next,
+                        style: text.displayMedium,
+                        decoration: InputDecoration(
+                          hintText: '0',
+                          hintStyle: text.displayMedium?.copyWith(
+                              color: scheme.outlineVariant),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onChanged: (_) => setState(() {}), // perbarui preview
+                        validator: (v) {
+                          final value = parseAmount(v ?? '');
+                          if (value == null) return 'Masukkan nominal';
+                          if (value <= 0) return 'Nominal harus > 0';
+                          return null;
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
             if (_currency != 'IDR') ...[
               const SizedBox(height: 12),
-              _buildConversion(),
+              Center(child: _buildConversion()),
             ],
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              // key berubah saat jenis berubah → dropdown dibuat ulang dengan
-              // initialValue kategori baru.
-              key: ValueKey(_type),
-              initialValue: _categoryId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Kategori'),
-              items: [
-                for (final c in categories)
-                  DropdownMenuItem(
-                    value: c.id,
-                    child: Row(
-                      children: [
-                        Icon(categoryIcon(c), size: 20),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(c.name, overflow: TextOverflow.ellipsis),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => _categoryId = v);
-              },
+            const SizedBox(height: 24),
+            _FieldLabel('Kategori'),
+            _CategoryGrid(
+              categories: Category.ofType(_type),
+              selectedId: _categoryId,
+              cellColor: fieldColor,
+              onSelected: (id) => setState(() => _categoryId = id),
             ),
-            const SizedBox(height: 16),
-            InkWell(
-              onTap: _pickDate,
-              borderRadius: BorderRadius.circular(4),
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Tanggal',
-                  suffixIcon: Icon(Icons.event),
+            const SizedBox(height: 20),
+            _FieldLabel('Tanggal'),
+            Material(
+              color: fieldColor,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: _pickDate,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      Icon(Icons.event_outlined,
+                          size: 22, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(formatLongDate(_date),
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyLarge
+                                ?.copyWith(fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Text(formatLongDate(_date),
-                    overflow: TextOverflow.ellipsis),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            _FieldLabel('Catatan (opsional)'),
             TextFormField(
               controller: _noteCtrl,
+              minLines: 1,
               maxLines: 2,
               maxLength: 120,
               textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+              decoration: InputDecoration(
+                hintText: 'Mis. makan siang di kantin',
+                prefixIcon: Icon(Icons.edit_outlined,
+                    size: 22, color: scheme.onSurfaceVariant),
+                fillColor: fieldColor,
+                counterText: '',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
             ),
           ],
         ),
@@ -348,75 +401,307 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     );
   }
 
-  /// Kotak hasil konversi. FutureBuilder dengan 4 kondisi:
+  /// Pil hasil konversi. FutureBuilder dengan 4 kondisi:
   /// loading, error (+ Coba lagi), data kosong, dan data ada.
   Widget _buildConversion() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FutureBuilder<ExchangeRate>(
-          future: _rateFuture,
-          builder: (context, snapshot) {
-            // Belum ada request (seharusnya jarang terjadi).
-            if (_rateFuture == null) {
-              return TextButton.icon(
-                onPressed: _fetchRate,
-                icon: const Icon(Icons.currency_exchange),
-                label: Text('Ambil kurs $_currency'),
-              );
-            }
-            // 1. Loading
-            if (snapshot.connectionState != ConnectionState.done) {
-              return Row(
-                children: [
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final small = theme.textTheme.bodySmall;
+
+    Widget pill(List<Widget> children) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        );
+
+    return FutureBuilder<ExchangeRate>(
+      future: _rateFuture,
+      builder: (context, snapshot) {
+        // Belum ada request (seharusnya jarang terjadi).
+        if (_rateFuture == null) {
+          return TextButton.icon(
+            onPressed: _fetchRate,
+            icon: const Icon(Icons.currency_exchange),
+            label: Text('Ambil kurs $_currency'),
+          );
+        }
+        // 1. Loading
+        if (snapshot.connectionState != ConnectionState.done) {
+          return pill([
+            const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text('Mengambil kurs $_currency ke IDR…', style: small),
+            ),
+          ]);
+        }
+        // 2. Error (termasuk timeout / tanpa internet)
+        if (snapshot.hasError) {
+          return ErrorView(
+            message: snapshot.error.toString(),
+            onRetry: _fetchRate,
+          );
+        }
+        final rate = snapshot.data!;
+        // 3. Data kosong: server tidak punya kurs IDR
+        if (!rate.supports('IDR')) {
+          return EmptyView(
+            message: 'Kurs $_currency ke IDR tidak tersedia.',
+            icon: Icons.money_off,
+          );
+        }
+        // 4. Data ada
+        final perUnit = rate.convert(1, rate.base, 'IDR');
+        final amount = parseAmount(_amountCtrl.text);
+        return Tooltip(
+          message: 'Kurs diperbarui ${formatShortDate(rate.updatedAt)}',
+          child: pill([
+            Icon(Icons.swap_horiz, size: 18, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                    text: amount == null || amount <= 0
+                        ? 'Isi nominal'
+                        : '≈ ${formatRupiah(rate.convert(amount, rate.base, 'IDR'))}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text('Mengambil kurs $_currency → IDR…')),
-                ],
-              );
-            }
-            // 2. Error (termasuk timeout / tanpa internet)
-            if (snapshot.hasError) {
-              return ErrorView(
-                message: snapshot.error.toString(),
-                onRetry: _fetchRate,
-              );
-            }
-            final rate = snapshot.data!;
-            // 3. Data kosong: server tidak punya kurs IDR
-            if (!rate.supports('IDR')) {
-              return EmptyView(
-                message: 'Kurs $_currency → IDR tidak tersedia.',
-                icon: Icons.money_off,
-              );
-            }
-            // 4. Data ada
-            final perUnit = rate.convert(1, rate.base, 'IDR');
-            final amount = parseAmount(_amountCtrl.text);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  amount == null || amount <= 0
-                      ? 'Isi nominal untuk melihat hasil konversi'
-                      : '≈ ${formatRupiah(rate.convert(amount, rate.base, 'IDR'))}',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '1 ${rate.base} = ${formatRupiah(perUnit)} · '
-                  'update ${formatShortDate(rate.updatedAt)}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            );
-          },
+                  TextSpan(
+                    text: ', 1 ${rate.base} = ${formatRupiah(perUnit)}',
+                  ),
+                ]),
+                style: small,
+              ),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
+    );
+  }
+}
+
+/// Pengeluaran / Pemasukan: dua segmen dalam satu jalur.
+class _TypeToggle extends StatelessWidget {
+  const _TypeToggle({required this.value, required this.onChanged});
+
+  final TransactionType value;
+  final ValueChanged<TransactionType> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = KasKuColors.of(context);
+
+    Widget segment(TransactionType type, String label, IconData icon,
+        Color iconColor) {
+      final selected = value == type;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(type),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 44,
+              decoration: BoxDecoration(
+                color: selected ? theme.cardTheme.color : null,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon,
+                      size: 20,
+                      color: selected ? iconColor : scheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          segment(TransactionType.expense, 'Pengeluaran', Icons.arrow_upward,
+              colors.danger),
+          segment(TransactionType.income, 'Pemasukan', Icons.arrow_downward,
+              colors.income),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chip mata uang ("USD ▾") yang membuka menu pilihan.
+class _CurrencyChip extends StatelessWidget {
+  const _CurrencyChip({required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return PopupMenuButton<String>(
+      tooltip: 'Mata uang',
+      initialValue: value,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final c in kSupportedCurrencies)
+          PopupMenuItem(value: c, child: Text(c)),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(value,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSecondaryContainer,
+                )),
+            Icon(Icons.expand_more,
+                size: 20, color: scheme.onSecondaryContainer),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grid kategori 3 kolom (pengganti dropdown).
+class _CategoryGrid extends StatelessWidget {
+  const _CategoryGrid({
+    required this.categories,
+    required this.selectedId,
+    required this.cellColor,
+    required this.onSelected,
+  });
+
+  final List<Category> categories;
+  final String selectedId;
+  final Color cellColor;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.3,
+      children: [
+        for (final c in categories)
+          Builder(builder: (context) {
+            final selected = c.id == selectedId;
+            final accent = categoryColor(context, c);
+            final radius = BorderRadius.circular(16);
+            return Semantics(
+              button: true,
+              selected: selected,
+              child: Material(
+                color: selected ? categoryTint(context, c) : cellColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: radius,
+                  side: selected
+                      ? BorderSide(color: accent, width: 1.5)
+                      : BorderSide.none,
+                ),
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: () => onSelected(c.id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(categoryIcon(c), size: 22, color: accent),
+                        const SizedBox(height: 6),
+                        Text(
+                          c.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
     );
   }
 }
