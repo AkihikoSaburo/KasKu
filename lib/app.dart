@@ -105,6 +105,13 @@ class KasKuApp extends StatelessWidget {
         theme: AppTheme.light(lightDynamic),
         darkTheme: AppTheme.dark(darkDynamic),
         themeMode: themeMode,
+        // Aplikasi hanya berbahasa Indonesia: widget bawaan (dialog Tentang,
+        // date picker, tooltip, label tombol) ikut berbahasa Indonesia apa pun
+        // bahasa perangkatnya. Delegasi dari material_ui, bukan
+        // flutter_localizations (yang memakai tipe dari flutter/material).
+        locale: const Locale('id', 'ID'),
+        supportedLocales: const [Locale('id', 'ID')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const AuthSwitch(),
       ),
     );
