@@ -56,3 +56,13 @@ key.properties
 HANDOFF.md
 *HANDOFF.md
 TUGAS_ANGGOTA_2.md
+
+# Firebase: kunci service account (akses admin penuh, JANGAN pernah di-commit).
+# google-services.json dan lib/firebase_options.dart BOLEH di-commit (bukan rahasia).
+*-firebase-adminsdk-*.json
+service-account*.json
+# Log dan cache Firebase CLI
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.firebase/
