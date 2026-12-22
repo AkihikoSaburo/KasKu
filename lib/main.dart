@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'services/budget_repository.dart';
 import 'services/in_memory_budget_repository.dart';
+import 'services/in_memory_recurring_expense_repository.dart';
 import 'services/in_memory_transaction_repository.dart';
+import 'services/recurring_expense_repository.dart';
 import 'services/transaction_repository.dart';
 
 Future<void> main() async {
@@ -23,11 +25,14 @@ Future<void> main() async {
   final TransactionRepository transactionRepo =
       InMemoryTransactionRepository.withSampleData();
   final BudgetRepository budgetRepo = InMemoryBudgetRepository.withSampleData();
+  final RecurringExpenseRepository recurringRepo =
+      InMemoryRecurringExpenseRepository.withSampleData();
 
   runApp(
     AppProviders(
       transactionRepository: transactionRepo,
       budgetRepository: budgetRepo,
+      recurringExpenseRepository: recurringRepo,
       child: const KasKuApp(),
     ),
   );

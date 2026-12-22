@@ -6,10 +6,12 @@ import 'pages/home_shell.dart';
 import 'pages/login_page.dart';
 import 'services/budget_repository.dart';
 import 'services/exchange_rate_service.dart';
+import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
 import 'services/transaction_repository.dart';
 import 'state/auth_state.dart';
 import 'state/budget_state.dart';
+import 'state/recurring_expense_state.dart';
 import 'state/settings_state.dart';
 import 'state/transaction_state.dart';
 import 'theme.dart';
@@ -23,6 +25,7 @@ class AppProviders extends StatelessWidget {
     super.key,
     required this.transactionRepository,
     required this.budgetRepository,
+    required this.recurringExpenseRepository,
     required this.child,
     this.httpClient,
     this.startLoggedIn = false,
@@ -31,6 +34,7 @@ class AppProviders extends StatelessWidget {
 
   final TransactionRepository transactionRepository;
   final BudgetRepository budgetRepository;
+  final RecurringExpenseRepository recurringExpenseRepository;
   final Widget child;
 
   /// Kalau null, dibuat `http.Client()` baru dan ditutup saat app dibuang.
@@ -71,6 +75,12 @@ class AppProviders extends StatelessWidget {
         ChangeNotifierProvider<BudgetState>(
           create: (ctx) =>
               BudgetState(budgetRepository)..bindTo(ctx.read<TransactionState>()),
+        ),
+        // Pengeluaran wajib juga mengikuti bulan dari TransactionState, dan
+        // membayar tagihan = menambah transaksi lewat TransactionState.
+        ChangeNotifierProvider<RecurringExpenseState>(
+          create: (ctx) => RecurringExpenseState(recurringExpenseRepository)
+            ..bindTo(ctx.read<TransactionState>()),
         ),
       ],
       child: child,
