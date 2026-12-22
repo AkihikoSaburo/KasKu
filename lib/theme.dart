@@ -175,6 +175,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
     required this.warningText,
     required this.warningIcon,
     required this.warningContainer,
+    required this.warningBorder,
   });
 
   /// Merah "lewat anggaran" untuk isian/ikon.
@@ -197,6 +198,8 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
   final Color warningText;
   final Color warningIcon;
   final Color warningContainer;
+  /// Garis tepi kartu tagihan terlambat.
+  final Color warningBorder;
 
   static const light = KasKuColors(
     danger: Color(0xFFE11D48),
@@ -212,6 +215,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
     warningText: Color(0xFF92400E),
     warningIcon: Color(0xFFB45309),
     warningContainer: Color(0xFFFEF3C7),
+    warningBorder: Color(0xFFFCD34D),
   );
 
   static const dark = KasKuColors(
@@ -228,6 +232,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
     warningText: Color(0xFFFCD34D),
     warningIcon: Color(0xFFFBBF24),
     warningContainer: Color(0xFF422006),
+    warningBorder: Color(0xFF854D0E),
   );
 
   /// Selalu ada (dipasang di [AppTheme]); fallback ke [light] untuk widget
@@ -251,6 +256,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
     Color? warningText,
     Color? warningIcon,
     Color? warningContainer,
+    Color? warningBorder,
   }) =>
       KasKuColors(
         danger: danger ?? this.danger,
@@ -266,6 +272,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
         warningText: warningText ?? this.warningText,
         warningIcon: warningIcon ?? this.warningIcon,
         warningContainer: warningContainer ?? this.warningContainer,
+        warningBorder: warningBorder ?? this.warningBorder,
       );
 
   @override
@@ -286,6 +293,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
       warningText: l(warningText, other.warningText),
       warningIcon: l(warningIcon, other.warningIcon),
       warningContainer: l(warningContainer, other.warningContainer),
+      warningBorder: l(warningBorder, other.warningBorder),
     );
   }
 }

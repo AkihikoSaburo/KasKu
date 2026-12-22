@@ -1,13 +1,14 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/category.dart';
 import '../models/recurring_expense.dart';
-import '../models/transaction_model.dart';
 import '../state/budget_state.dart';
 import '../state/recurring_expense_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
+import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
 import '../widgets/month_filter.dart';
@@ -24,6 +25,8 @@ class RecurringExpensePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<RecurringExpenseState>();
     final expenses = state.expenses;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     Widget body;
     if (state.isLoading && expenses.isEmpty) {
@@ -45,7 +48,7 @@ class RecurringExpensePage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
           const MonthFilter(),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           const _SummaryCard(),
           const SizedBox(height: 16),
           if (expenses.isEmpty)
@@ -57,68 +60,178 @@ class RecurringExpensePage extends StatelessWidget {
           else
             for (final e in expenses) ...[
               _RecurringTile(expense: e),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
             ],
         ],
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengeluaran wajib')),
-      floatingActionButton: FloatingActionButton(
+      appBar: AppBar(
+        centerTitle: true,
+        titleTextStyle: theme.textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface),
+        leadingWidth: 64,
+        leading: Center(
+          child: IconButton(
+            tooltip: 'Kembali',
+            constraints: BoxConstraints.tight(const Size.square(44)),
+            style: IconButton.styleFrom(
+              backgroundColor: theme.cardTheme.color,
+              side: BorderSide(color: scheme.outlineVariant),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        title: const Text('Pengeluaran wajib'),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-recurring',
         tooltip: 'Tambah pengeluaran wajib',
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => const RecurringExpenseFormPage(),
         )),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah tagihan'),
       ),
       body: body,
     );
   }
 }
 
+/// Kartu ringkasan gelap: "1 dari 3 lunas", segmen per tagihan, lalu
+/// sudah dibayar dan sisa.
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard();
+
+  // Latar selalu gelap → warna di atasnya versi terang yang tetap.
+  static final Color _muted = Colors.white.withValues(alpha: 0.72);
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<RecurringExpenseState>();
+    final month = context.select<TransactionState, DateTime>(
+        (s) => s.selectedMonthDate);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+    const accents = KasKuColors.dark;
+
     final total = state.activeExpenses.length;
     final paid = state.paidCount;
-    final text = Theme.of(context).textTheme;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$paid dari $total tagihan lunas', style: text.titleMedium),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: total == 0 ? 0 : paid / total,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 16,
-              runSpacing: 4,
-              children: [
-                Text('Sudah dibayar: ${formatRupiah(state.totalPaid)}'),
-                Text(
-                  'Sisa: ${formatRupiah(state.totalUnpaid)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ],
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [scheme.onPrimaryFixed, scheme.onPrimaryFixedVariant],
+        ),
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Tagihan ${DateFormat('MMMM', 'id_ID').format(month)}',
+              style: text.bodyMedium?.copyWith(color: _muted)),
+          Text(
+            total == 0 ? 'Belum ada tagihan' : '$paid dari $total lunas',
+            style: text.titleLarge?.copyWith(color: Colors.white),
+          ),
+          if (total > 0) ...[
+            const SizedBox(height: 14),
+            Semantics(
+              label: '$paid dari $total tagihan lunas',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  for (var i = 0; i < total; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: Container(
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i < paid
+                              ? accents.income
+                              : Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
-        ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _GlassTile(
+                  label: 'Sudah dibayar',
+                  value: state.totalPaid,
+                  color: accents.income,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _GlassTile(
+                  label: 'Sisa',
+                  value: state.totalUnpaid,
+                  color: accents.warningIcon,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
+
+class _GlassTile extends StatelessWidget {
+  const _GlassTile({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final double value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: text.bodySmall?.copyWith(color: _SummaryCard._muted)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(formatRupiah(value),
+                style: text.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w800, color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _TileAction { edit, detail, cancel }
 
 class _RecurringTile extends StatelessWidget {
   const _RecurringTile({required this.expense});
@@ -129,90 +242,159 @@ class _RecurringTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<RecurringExpenseState>();
     final e = expense;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+    final colors = KasKuColors.of(context);
     final status = state.statusOf(e);
     final category = Category.byId(e.categoryId);
     final year = state.selectedYear ?? DateTime.now().year;
     final month = state.selectedMonth ?? DateTime.now().month;
     final payment = state.paymentFor(e.id);
+    final due = formatShortDate(e.dueDateIn(year, month));
+    final overdue = e.active && status == RecurringStatus.overdue;
+    final isPaid = status == RecurringStatus.paid;
 
-    final (String label, Color color) = switch (status) {
-      RecurringStatus.paid => ('Lunas', AppTheme.incomeColor),
-      RecurringStatus.overdue => ('Terlambat', scheme.error),
-      RecurringStatus.dueSoon => ('Segera jatuh tempo', Colors.orange),
-      RecurringStatus.upcoming => ('Belum dibayar', scheme.outline),
-    };
+    // Ikon status + teks jatuh tempo.
+    final (IconData icon, Color iconColor, Color iconBg) = !e.active
+        ? (categoryIcon(category), scheme.onSurfaceVariant,
+            scheme.surfaceContainerHigh)
+        : switch (status) {
+            RecurringStatus.paid => (
+                Icons.check,
+                colors.income,
+                colors.incomeContainer
+              ),
+            RecurringStatus.overdue || RecurringStatus.dueSoon => (
+                Icons.schedule,
+                colors.warningIcon,
+                colors.warningContainer
+              ),
+            RecurringStatus.upcoming => (
+                categoryIcon(category),
+                categoryColor(context, category),
+                categoryTint(context, category)
+              ),
+          };
+    final (String dueText, Color dueColor) = !e.active
+        ? ('Nonaktif', scheme.onSurfaceVariant)
+        : switch (status) {
+            RecurringStatus.overdue => (
+                'Terlambat, jatuh tempo $due',
+                colors.warningText
+              ),
+            RecurringStatus.dueSoon => (
+                'Segera, jatuh tempo $due',
+                colors.warningText
+              ),
+            _ => ('Jatuh tempo $due', scheme.onSurfaceVariant),
+          };
 
-    final subtitle = [
-      'Jatuh tempo ${formatShortDate(e.dueDateIn(year, month))}',
-      if (payment != null)
-        'dibayar ${formatRupiah(payment.amountIdr)}'
-      else
-        formatRupiah(e.amount),
-    ].join(' · ');
-
+    final radius = BorderRadius.circular(20);
     return Opacity(
       opacity: e.active ? 1 : 0.5,
       child: Card(
-        color: e.active && status == RecurringStatus.overdue
-            ? scheme.errorContainer
-            : null,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: overdue
+              ? BorderSide(color: colors.warningBorder, width: 1.5)
+              : BorderSide.none,
+        ),
         child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => RecurringExpenseFormPage(initial: e),
-          )),
+          onTap: () => _edit(context, e),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
             child: Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: color.withValues(alpha: 0.15),
-                  child: Icon(categoryIcon(category), color: color),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, size: 22, color: iconColor),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(e.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800)),
                       Text(
-                        e.name,
-                        style: Theme.of(context).textTheme.titleSmall,
-                        overflow: TextOverflow.ellipsis,
+                        formatRupiah(payment?.amountIdr ?? e.amount),
+                        style: text.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: Theme.of(context).textTheme.bodySmall,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        e.active ? label : 'Nonaktif',
-                        style: TextStyle(
-                          color: e.active ? color : scheme.outline,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                        ),
-                      ),
+                      Text(dueText,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(
+                            color: dueColor,
+                            fontWeight: dueColor == scheme.onSurfaceVariant
+                                ? null
+                                : FontWeight.w600,
+                          )),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 if (!e.active)
                   const SizedBox.shrink()
-                else if (status == RecurringStatus.paid)
-                  IconButton(
-                    tooltip: 'Opsi pembayaran',
-                    icon: const Icon(Icons.check_circle,
-                        color: AppTheme.incomeColor),
-                    onPressed: () => _showPaidOptions(context, e, payment),
+                else if (isPaid)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: colors.incomeContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text('Lunas',
+                        style: text.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: colors.incomeText,
+                        )),
                   )
                 else
-                  FilledButton.tonal(
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
                     onPressed: () => payRecurringExpense(context, e),
                     child: const Text('Bayar'),
                   ),
+                PopupMenuButton<_TileAction>(
+                  tooltip: 'Opsi ${e.name}',
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (a) => _onAction(context, a, e),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: _TileAction.edit,
+                      child: Text('Ubah tagihan'),
+                    ),
+                    if (payment != null)
+                      const PopupMenuItem(
+                        value: _TileAction.detail,
+                        child: Text('Lihat transaksi pembayaran'),
+                      ),
+                    if (isPaid)
+                      const PopupMenuItem(
+                        value: _TileAction.cancel,
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('Batalkan pembayaran'),
+                          subtitle:
+                              Text('Transaksi pembayarannya ikut dihapus'),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -221,48 +403,32 @@ class _RecurringTile extends StatelessWidget {
     );
   }
 
-  Future<void> _showPaidOptions(
-    BuildContext context,
-    RecurringExpense e,
-    TransactionModel? payment,
-  ) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (payment != null)
-              ListTile(
-                leading: const Icon(Icons.receipt_long),
-                title: const Text('Lihat transaksi pembayaran'),
-                onTap: () => Navigator.of(ctx).pop('detail'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.undo),
-              title: const Text('Batalkan pembayaran'),
-              subtitle: const Text('Transaksi pembayarannya ikut dihapus'),
-              onTap: () => Navigator.of(ctx).pop('cancel'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (action == null || !context.mounted) return;
-    if (action == 'detail' && payment != null) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => TransactionDetailPage(transaction: payment),
-      ));
-    } else if (action == 'cancel') {
-      final messenger = ScaffoldMessenger.of(context);
-      try {
-        await context.read<RecurringExpenseState>().cancelPayment(e);
-        messenger.showSnackBar(
-            SnackBar(content: Text('Pembayaran ${e.name} dibatalkan')));
-      } catch (err) {
-        messenger.showSnackBar(SnackBar(content: Text('Gagal: $err')));
-      }
+  void _edit(BuildContext context, RecurringExpense e) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => RecurringExpenseFormPage(initial: e),
+    ));
+  }
+
+  Future<void> _onAction(
+      BuildContext context, _TileAction action, RecurringExpense e) async {
+    switch (action) {
+      case _TileAction.edit:
+        _edit(context, e);
+      case _TileAction.detail:
+        final payment = context.read<RecurringExpenseState>().paymentFor(e.id);
+        if (payment == null) return;
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => TransactionDetailPage(transaction: payment),
+        ));
+      case _TileAction.cancel:
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await context.read<RecurringExpenseState>().cancelPayment(e);
+          messenger.showSnackBar(
+              SnackBar(content: Text('Pembayaran ${e.name} dibatalkan')));
+        } catch (err) {
+          messenger.showSnackBar(SnackBar(content: Text('Gagal: $err')));
+        }
     }
   }
 }
