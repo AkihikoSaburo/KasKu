@@ -10,6 +10,7 @@ import '../utils/category_icons.dart';
 import '../utils/format.dart';
 import '../widgets/budget_warning_banner.dart';
 import '../widgets/month_selector.dart';
+import '../widgets/recurring_summary_card.dart';
 import '../widgets/status_views.dart';
 import 'transaction_form_page.dart';
 
@@ -38,6 +39,8 @@ class DashboardPage extends StatelessWidget {
             BudgetWarningBanner(),
             SizedBox(height: 8),
             _BalanceCard(),
+            SizedBox(height: 16),
+            RecurringSummaryCard(),
             SizedBox(height: 16),
             _ExpenseByCategoryCard(),
             SizedBox(height: 16),
