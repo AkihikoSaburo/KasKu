@@ -164,6 +164,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
   const KasKuColors({
     required this.danger,
     required this.dangerText,
+    required this.onDanger,
     required this.dangerContainer,
     required this.dangerBorder,
     required this.dangerHighlight,
@@ -179,6 +180,8 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
   /// Merah "lewat anggaran" untuk isian/ikon.
   final Color danger;
   final Color dangerText;
+  /// Teks di atas isian [danger] (mis. badge "162%").
+  final Color onDanger;
   /// Latar lingkaran ikon peringatan.
   final Color dangerContainer;
   /// Garis kartu peringatan dan pemisah antar kategori.
@@ -198,6 +201,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
   static const light = KasKuColors(
     danger: Color(0xFFE11D48),
     dangerText: Color(0xFFBE123C),
+    onDanger: Color(0xFFFFFFFF),
     dangerContainer: Color(0xFFFFE4E6),
     dangerBorder: Color(0xFFFECDD3),
     dangerHighlight: Color(0xFFFFF1F2),
@@ -213,6 +217,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
   static const dark = KasKuColors(
     danger: Color(0xFFFB7185),
     dangerText: Color(0xFFFB7185),
+    onDanger: Color(0xFF4C0519),
     dangerContainer: Color(0xFF4C0519),
     dangerBorder: Color(0xFF881337),
     dangerHighlight: Color(0xFF3A0F1C),
@@ -235,6 +240,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
   KasKuColors copyWith({
     Color? danger,
     Color? dangerText,
+    Color? onDanger,
     Color? dangerContainer,
     Color? dangerBorder,
     Color? dangerHighlight,
@@ -249,6 +255,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
       KasKuColors(
         danger: danger ?? this.danger,
         dangerText: dangerText ?? this.dangerText,
+        onDanger: onDanger ?? this.onDanger,
         dangerContainer: dangerContainer ?? this.dangerContainer,
         dangerBorder: dangerBorder ?? this.dangerBorder,
         dangerHighlight: dangerHighlight ?? this.dangerHighlight,
@@ -268,6 +275,7 @@ class KasKuColors extends ThemeExtension<KasKuColors> {
     return KasKuColors(
       danger: l(danger, other.danger),
       dangerText: l(dangerText, other.dangerText),
+      onDanger: l(onDanger, other.onDanger),
       dangerContainer: l(dangerContainer, other.dangerContainer),
       dangerBorder: l(dangerBorder, other.dangerBorder),
       dangerHighlight: l(dangerHighlight, other.dangerHighlight),
