@@ -52,3 +52,7 @@ key.properties
 *.jks
 *.keystore
 .env
+
+HANDOFF.md
+*HANDOFF.md
+TUGAS_ANGGOTA_2.md
