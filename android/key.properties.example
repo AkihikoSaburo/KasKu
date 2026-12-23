@@ -1,0 +1,7 @@
+# Salin file ini menjadi android/key.properties lalu isi nilainya.
+# android/key.properties ada di .gitignore: JANGAN di-commit.
+# Pakai garis miring "/" untuk path Windows, mis. E:/keystore/kasku-release.jks
+storePassword=ISI_PASSWORD_KEYSTORE
+keyPassword=ISI_PASSWORD_KEY
+keyAlias=kasku
+storeFile=E:/keystore/kasku-release.jks
