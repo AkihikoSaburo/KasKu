@@ -8,8 +8,8 @@ import '../utils/format.dart';
 import '../widgets/recurring_summary_card.dart';
 
 /// Pengaturan: profil, tema, pintu masuk Pengeluaran wajib, mata uang default,
-/// dan akun. Tema & mata uang hanya disimpan di [SettingsState] (memori);
-/// penyimpanan permanen ditambahkan nanti.
+/// dan akun. Tema & mata uang disimpan lewat [SettingsState] ke
+/// shared_preferences, jadi tetap terpakai setelah aplikasi ditutup.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
