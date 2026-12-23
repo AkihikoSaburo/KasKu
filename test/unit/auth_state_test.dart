@@ -1,79 +1,102 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kasku/services/auth_service.dart';
 import 'package:kasku/state/auth_state.dart';
-import 'package:kasku/storage/session_storage.dart';
-import 'package:kasku/storage/shared_prefs_session_storage.dart';
-import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+/// Biarkan event stream (authStateChanges) diproses.
+Future<void> flush() => Future<void>.delayed(Duration.zero);
 
 void main() {
-  group('AuthState + sesi', () {
-    test('tanpa sesi tersimpan: belum login', () {
-      final auth = AuthState(sessionStorage: InMemorySessionStorage());
+  group('AuthState + InMemoryAuthService', () {
+    test('belum ada sesi: menunggu event pertama lalu belum login', () async {
+      final auth = AuthState(InMemoryAuthService());
+      expect(auth.isInitializing, isTrue);
+
+      await flush();
+      expect(auth.isInitializing, isFalse);
       expect(auth.isLoggedIn, isFalse);
       expect(auth.email, isNull);
+      auth.dispose();
     });
 
-    test('sesi tersimpan: langsung login dengan email itu', () {
+    test('sesi sudah ada (mis. dipulihkan Firebase): langsung login', () {
       final auth = AuthState(
-        sessionStorage: InMemorySessionStorage(email: 'tes@kasku.id'),
+        InMemoryAuthService(signedInAs: InMemoryAuthService.demoUser),
       );
+      expect(auth.isInitializing, isFalse);
       expect(auth.isLoggedIn, isTrue);
-      expect(auth.email, 'tes@kasku.id');
+      expect(auth.email, 'demo@kasku.id');
+      expect(auth.uid, 'demo-uid');
+      auth.dispose();
     });
 
-    test('login menyimpan sesi, logout menghapusnya', () async {
-      final session = InMemorySessionStorage();
-      final auth = AuthState(sessionStorage: session);
+    test('daftar → keluar → masuk lagi', () async {
+      final service = InMemoryAuthService(accounts: {});
+      final auth = AuthState(service);
+      await flush();
 
-      await auth.login('tes@kasku.id', 'rahasia1');
+      await auth.register('baru@kasku.id', 'rahasia1');
+      expect(auth.error, isNull);
       expect(auth.isLoggedIn, isTrue);
-      expect(session.readEmail(), 'tes@kasku.id');
+      expect(auth.email, 'baru@kasku.id');
 
       await auth.logout();
       expect(auth.isLoggedIn, isFalse);
-      expect(session.readEmail(), isNull);
+
+      await auth.login('baru@kasku.id', 'rahasia1');
+      expect(auth.isLoggedIn, isTrue);
+      expect(auth.uid, isNotNull);
+      auth.dispose();
     });
 
-    test('register juga menyimpan sesi', () async {
-      final session = InMemorySessionStorage();
-      final auth = AuthState(sessionStorage: session);
+    test('password salah: tetap belum login dan error berbahasa Indonesia',
+        () async {
+      final auth = AuthState(
+        InMemoryAuthService(accounts: {'tes@kasku.id': 'rahasia1'}),
+      );
+      await flush();
 
-      await auth.register('baru@kasku.id', 'rahasia1');
-      expect(session.readEmail(), 'baru@kasku.id');
+      await auth.login('tes@kasku.id', 'salah123');
+      expect(auth.isLoggedIn, isFalse);
+      expect(auth.error, 'Email atau password salah');
+      expect(auth.isLoading, isFalse);
+      auth.dispose();
+    });
+
+    test('email sudah terdaftar', () async {
+      final auth = AuthState(
+        InMemoryAuthService(accounts: {'tes@kasku.id': 'rahasia1'}),
+      );
+      await flush();
+
+      await auth.register('tes@kasku.id', 'rahasia2');
+      expect(auth.isLoggedIn, isFalse);
+      expect(auth.error, 'Email sudah terdaftar');
+      auth.dispose();
+    });
+
+    test('perubahan sesi dari luar (stream) ikut terbaca', () async {
+      final service = InMemoryAuthService();
+      final auth = AuthState(service);
+      await flush();
+
+      await service.signIn('lain@kasku.id', 'apa saja');
+      await flush();
+      expect(auth.isLoggedIn, isTrue);
+      expect(auth.email, 'lain@kasku.id');
+      auth.dispose();
     });
   });
 
-  group('SharedPrefsSessionStorage', () {
-    setUp(() {
-      SharedPreferencesAsyncPlatform.instance =
-          InMemorySharedPreferencesAsync.empty();
-    });
-
-    test('login → buka ulang aplikasi → masih login', () async {
-      final first = AuthState(
-        sessionStorage: await SharedPrefsSessionStorage.create(),
-      );
-      await first.login('tes@kasku.id', 'rahasia1');
-
-      final reopened = AuthState(
-        sessionStorage: await SharedPrefsSessionStorage.create(),
-      );
-      expect(reopened.isLoggedIn, isTrue);
-      expect(reopened.email, 'tes@kasku.id');
-    });
-
-    test('logout → buka ulang aplikasi → kembali ke Login', () async {
-      final first = AuthState(
-        sessionStorage: await SharedPrefsSessionStorage.create(),
-      );
-      await first.login('tes@kasku.id', 'rahasia1');
-      await first.logout();
-
-      final reopened = AuthState(
-        sessionStorage: await SharedPrefsSessionStorage.create(),
-      );
-      expect(reopened.isLoggedIn, isFalse);
-      expect(reopened.email, isNull);
+  group('authErrorMessage', () {
+    test('kode Firebase → pesan bahasa Indonesia', () {
+      expect(authErrorMessage('invalid-credential'), 'Email atau password salah');
+      expect(authErrorMessage('wrong-password'), 'Email atau password salah');
+      expect(authErrorMessage('user-not-found'), 'Email atau password salah');
+      expect(authErrorMessage('email-already-in-use'), 'Email sudah terdaftar');
+      expect(authErrorMessage('weak-password'), 'Password minimal 6 karakter');
+      expect(
+          authErrorMessage('network-request-failed'), 'Tidak ada koneksi internet');
+      expect(authErrorMessage('kode-aneh'), contains('kode-aneh'));
     });
   });
 }
