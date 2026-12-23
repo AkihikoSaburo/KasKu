@@ -5,14 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'firebase_options.dart';
-import 'services/budget_repository.dart';
-import 'services/in_memory_budget_repository.dart';
-import 'services/in_memory_recurring_expense_repository.dart';
-import 'services/in_memory_transaction_repository.dart';
-import 'services/recurring_expense_repository.dart';
-import 'services/transaction_repository.dart';
+import 'storage/kasku_database.dart';
 import 'storage/shared_prefs_session_storage.dart';
 import 'storage/shared_prefs_settings_storage.dart';
+import 'storage/sqlite_budget_repository.dart';
+import 'storage/sqlite_recurring_expense_repository.dart';
+import 'storage/sqlite_transaction_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,17 +28,13 @@ Future<void> main() async {
   final settingsStorage = await SharedPrefsSettingsStorage.create();
   final sessionStorage = await SharedPrefsSessionStorage.create();
 
-  // ===========================================================================
-  // GANTI DI SINI saat penyimpanan permanen siap, mis.:
-  //   final TransactionRepository transactionRepo =
-  //       SqliteTransactionRepository(db);
-  // UI dan state tidak perlu diubah.
-  // ===========================================================================
-  final TransactionRepository transactionRepo =
-      InMemoryTransactionRepository.withSampleData();
-  final BudgetRepository budgetRepo = InMemoryBudgetRepository.withSampleData();
-  final RecurringExpenseRepository recurringRepo =
-      InMemoryRecurringExpenseRepository.withSampleData();
+  // Data tersimpan permanen di SQLite (kasku.db). Satu-satunya tempat
+  // repository dipilih: UI dan state hanya mengenal interface-nya. Test
+  // memakai fake/in-memory lewat AppProviders.
+  final db = await KasKuDatabase.open();
+  final transactionRepo = SqliteTransactionRepository(db);
+  final budgetRepo = SqliteBudgetRepository(db);
+  final recurringRepo = SqliteRecurringExpenseRepository(db);
 
   runApp(
     AppProviders(

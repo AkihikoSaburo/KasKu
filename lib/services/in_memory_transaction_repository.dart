@@ -1,9 +1,9 @@
 import '../models/transaction_model.dart';
-import 'transaction_repository.dart';
+import 'syncable_transaction_repository.dart';
 
-/// Implementasi sementara yang menyimpan data di `List` (hilang saat app
-/// ditutup). Dipakai di `main.dart` sampai `SqliteTransactionRepository` jadi.
-class InMemoryTransactionRepository implements TransactionRepository {
+/// Implementasi berbasis `List` (hilang saat app ditutup). Dipakai integration
+/// test dan harness; aplikasi memakai `SqliteTransactionRepository`.
+class InMemoryTransactionRepository implements SyncableTransactionRepository {
   InMemoryTransactionRepository([List<TransactionModel>? initial])
       : _items = [...?initial];
 
@@ -71,5 +71,16 @@ class InMemoryTransactionRepository implements TransactionRepository {
   @override
   Future<void> delete(String id) async {
     _items.removeWhere((e) => e.id == id);
+  }
+
+  @override
+  Future<List<TransactionModel>> getDrafts() async =>
+      _items.where((t) => t.syncStatus == SyncStatus.draft).toList()
+        ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+
+  @override
+  Future<void> markSynced(String id, {required DateTime updatedAt}) async {
+    final i = _items.indexWhere((e) => e.id == id && e.updatedAt == updatedAt);
+    if (i != -1) _items[i] = _items[i].copyWith(syncStatus: SyncStatus.synced);
   }
 }
