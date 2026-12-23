@@ -10,6 +10,8 @@ import 'services/exchange_rate_service.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
 import 'services/transaction_repository.dart';
+import 'storage/session_storage.dart';
+import 'storage/settings_storage.dart';
 import 'state/auth_state.dart';
 import 'state/budget_state.dart';
 import 'state/recurring_expense_state.dart';
@@ -31,6 +33,8 @@ class AppProviders extends StatelessWidget {
     this.httpClient,
     this.startLoggedIn = false,
     this.initialMonth,
+    this.settingsStorage,
+    this.sessionStorage,
   });
 
   final TransactionRepository transactionRepository;
@@ -42,6 +46,14 @@ class AppProviders extends StatelessWidget {
   final http.Client? httpClient;
   final bool startLoggedIn;
   final DateTime? initialMonth;
+
+  /// Preferensi tema & mata uang. main.dart mengisi versi shared_preferences;
+  /// kalau null (test), dipakai [InMemorySettingsStorage].
+  final SettingsStorage? settingsStorage;
+
+  /// Sesi login (sementara, sebelum Firebase Auth). Kalau null (test),
+  /// dipakai sesi in-memory, sehingga hanya [startLoggedIn] yang menentukan.
+  final SessionStorage? sessionStorage;
 
   @override
   Widget build(BuildContext context) {
@@ -62,9 +74,15 @@ class AppProviders extends StatelessWidget {
         ),
 
         // --- State ---
-        ChangeNotifierProvider<SettingsState>(create: (_) => SettingsState()),
+        ChangeNotifierProvider<SettingsState>(
+          create: (_) =>
+              SettingsState(settingsStorage ?? InMemorySettingsStorage()),
+        ),
         ChangeNotifierProvider<AuthState>(
-          create: (_) => AuthState(initiallyLoggedIn: startLoggedIn),
+          create: (_) => AuthState(
+            initiallyLoggedIn: startLoggedIn,
+            sessionStorage: sessionStorage,
+          ),
         ),
         ChangeNotifierProvider<TransactionState>(
           create: (_) => TransactionState(

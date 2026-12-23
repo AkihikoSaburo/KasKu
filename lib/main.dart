@@ -11,6 +11,8 @@ import 'services/in_memory_recurring_expense_repository.dart';
 import 'services/in_memory_transaction_repository.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/transaction_repository.dart';
+import 'storage/shared_prefs_session_storage.dart';
+import 'storage/shared_prefs_settings_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +23,12 @@ Future<void> main() async {
   // Nama bulan/hari dalam Bahasa Indonesia untuk DateFormat.
   await initializeDateFormatting('id_ID');
   Intl.defaultLocale = 'id_ID';
+
+  // Preferensi (tema, mata uang default) dan sesi login dibaca sebelum runApp:
+  // tema tersimpan langsung dipakai di frame pertama, dan pengguna yang sudah
+  // login langsung masuk ke Beranda tanpa melihat halaman Login.
+  final settingsStorage = await SharedPrefsSettingsStorage.create();
+  final sessionStorage = await SharedPrefsSessionStorage.create();
 
   // ===========================================================================
   // GANTI DI SINI saat penyimpanan permanen siap, mis.:
@@ -39,6 +47,8 @@ Future<void> main() async {
       transactionRepository: transactionRepo,
       budgetRepository: budgetRepo,
       recurringExpenseRepository: recurringRepo,
+      settingsStorage: settingsStorage,
+      sessionStorage: sessionStorage,
       child: const KasKuApp(),
     ),
   );
