@@ -8,6 +8,7 @@ import 'services/auth_service.dart';
 import 'services/budget_repository.dart';
 import 'services/cloud_transaction_service.dart';
 import 'services/exchange_rate_service.dart';
+import 'services/notification_service.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
 import 'services/sync_service.dart';
@@ -38,6 +39,7 @@ class AppProviders extends StatelessWidget {
     this.authService,
     this.cloudServiceFactory,
     this.onlineChanges,
+    this.notificationService,
   });
 
   final TransactionRepository transactionRepository;
@@ -67,6 +69,9 @@ class AppProviders extends StatelessWidget {
   /// main.dart). Memicu sinkronisasi draft. Null di test.
   final Stream<bool>? onlineChanges;
 
+  /// Notifikasi push (FCM). main.dart mengisi versi Firebase; null di test.
+  final NotificationService? notificationService;
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
@@ -84,6 +89,7 @@ class AppProviders extends StatelessWidget {
         Provider<ReportService>(
           create: (ctx) => ReportService(ctx.read<http.Client>()),
         ),
+        Provider<NotificationService?>.value(value: notificationService),
 
         // --- State ---
         ChangeNotifierProvider<SettingsState>(

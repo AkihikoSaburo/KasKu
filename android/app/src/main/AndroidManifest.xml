@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Akses internet: Firebase, kurs open.er-api, dan kirim laporan. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13+: izin menampilkan notifikasi FCM. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="KasKu"
         android:name="${applicationName}"
