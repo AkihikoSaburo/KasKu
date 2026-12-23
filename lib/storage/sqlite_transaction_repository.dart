@@ -1,0 +1,74 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../models/transaction_model.dart';
+import '../services/syncable_transaction_repository.dart';
+
+/// [SyncableTransactionRepository] berbasis SQLite (tabel `transactions`).
+class SqliteTransactionRepository implements SyncableTransactionRepository {
+  SqliteTransactionRepository(this._db);
+
+  static const String table = 'transactions';
+
+  final Database _db;
+
+  /// Transaksi dengan `date` di [year]-[month], terbaru dulu. Rentang
+  /// [awal bulan, awal bulan berikutnya) dalam waktu lokal.
+  @override
+  Future<List<TransactionModel>> getByMonth(int year, int month) async {
+    final start = DateTime(year, month).millisecondsSinceEpoch;
+    final end = DateTime(year, month + 1).millisecondsSinceEpoch;
+    final rows = await _db.query(
+      table,
+      where: 'date >= ? AND date < ?',
+      whereArgs: [start, end],
+      orderBy: 'date DESC',
+    );
+    return rows.map(TransactionModel.fromMap).toList();
+  }
+
+  @override
+  Future<void> add(TransactionModel t) async {
+    await _db.insert(
+      table,
+      t.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.abort,
+    );
+  }
+
+  @override
+  Future<void> update(TransactionModel t) async {
+    final count = await _db.update(
+      table,
+      t.toMap(),
+      where: 'id = ?',
+      whereArgs: [t.id],
+    );
+    if (count == 0) throw StateError('Transaksi ${t.id} tidak ditemukan');
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    await _db.delete(table, where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<List<TransactionModel>> getDrafts() async {
+    final rows = await _db.query(
+      table,
+      where: 'syncStatus = ?',
+      whereArgs: [SyncStatus.draft.name],
+      orderBy: 'updatedAt ASC',
+    );
+    return rows.map(TransactionModel.fromMap).toList();
+  }
+
+  @override
+  Future<void> markSynced(String id, {required DateTime updatedAt}) async {
+    await _db.update(
+      table,
+      {'syncStatus': SyncStatus.synced.name},
+      where: 'id = ? AND updatedAt = ?',
+      whereArgs: [id, updatedAt.millisecondsSinceEpoch],
+    );
+  }
+}
