@@ -1,61 +1,57 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
-import '../storage/session_storage.dart';
+import '../services/auth_service.dart';
 
-/// Kerangka state autentikasi. Masih DUMMY: login/register selalu berhasil
-/// setelah jeda singkat. Akan diisi Firebase Auth nanti tanpa mengubah UI.
+/// State autentikasi. Menerima [AuthService] lewat constructor, sama seperti
+/// state lain menerima repository: main.dart memberi `FirebaseAuthService`,
+/// test memberi [InMemoryAuthService].
 ///
-/// Sesi (email yang login) disimpan lewat [SessionStorage], jadi pengguna
-/// tidak perlu login lagi saat membuka aplikasi berikutnya.
+/// Status masuk/keluar mengikuti `authStateChanges()`, jadi sesi yang
+/// dipulihkan Firebase saat aplikasi dibuka ulang langsung terbaca, dan
+/// Login ↔ Beranda berpindah otomatis lewat `AuthGate`.
 class AuthState extends ChangeNotifier {
-  AuthState({
-    bool initiallyLoggedIn = false,
-    String? initialEmail,
-    SessionStorage? sessionStorage,
-  }) : _session = sessionStorage ?? InMemorySessionStorage() {
-    final savedEmail = _session.readEmail();
-    _isLoggedIn = initiallyLoggedIn || savedEmail != null;
-    _email = initialEmail ?? savedEmail;
+  AuthState(this._service) : _user = _service.currentUser {
+    // Kalau pengguna sudah diketahui (mis. startLoggedIn di test), tidak perlu
+    // menunggu event pertama.
+    _initializing = _user == null;
+    _sub = _service.authStateChanges().listen(_onUser);
   }
 
-  final SessionStorage _session;
-  late bool _isLoggedIn;
-  String? _email;
+  final AuthService _service;
+  late final StreamSubscription<AuthUser?> _sub;
+
+  AuthUser? _user;
+  late bool _initializing;
   bool _isLoading = false;
   String? _error;
 
-  bool get isLoggedIn => _isLoggedIn;
-  String? get email => _email;
+  /// true sampai status sesi pertama diketahui. `AuthGate` menampilkan
+  /// loading selama ini supaya halaman Login tidak berkedip.
+  bool get isInitializing => _initializing;
+  bool get isLoggedIn => _user != null;
+  String? get email => _user?.email;
+  String? get uid => _user?.uid;
   bool get isLoading => _isLoading;
+
+  /// Pesan error terakhir (bahasa Indonesia), null kalau berhasil.
   String? get error => _error;
 
-  Future<void> login(String email, String password) async {
-    await _run(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      await _signIn(email);
-    });
-  }
-
-  Future<void> register(String email, String password) async {
-    await _run(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      await _signIn(email);
-    });
-  }
-
-  Future<void> logout() async {
-    _isLoggedIn = false;
-    _email = null;
+  void _onUser(AuthUser? user) {
+    if (user == _user && !_initializing) return;
+    _user = user;
+    _initializing = false;
     notifyListeners();
-    await _session.clear();
   }
 
-  Future<void> _signIn(String email) async {
-    // Disimpan dulu: kalau gagal, _run menampilkan error dan tetap belum masuk.
-    await _session.saveEmail(email);
-    _email = email;
-    _isLoggedIn = true;
-  }
+  Future<void> login(String email, String password) =>
+      _run(() => _service.signIn(email, password));
+
+  Future<void> register(String email, String password) =>
+      _run(() => _service.register(email, password));
+
+  Future<void> logout() => _run(_service.signOut);
 
   Future<void> _run(Future<void> Function() action) async {
     _isLoading = true;
@@ -63,11 +59,23 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
     try {
       await action();
+      // Perbarui langsung, tidak menunggu event stream, supaya pemanggil yang
+      // mengecek isLoggedIn setelah await sudah melihat nilai terbaru.
+      _user = _service.currentUser;
+      _initializing = false;
+    } on AuthException catch (e) {
+      _error = e.message;
     } catch (e) {
-      _error = e.toString();
+      _error = 'Terjadi kesalahan: $e';
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
   }
 }
