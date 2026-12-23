@@ -10,6 +10,7 @@ import 'services/cloud_transaction_service.dart';
 import 'services/exchange_rate_service.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
+import 'services/sync_service.dart';
 import 'services/transaction_repository.dart';
 import 'storage/settings_storage.dart';
 import 'state/auth_state.dart';
@@ -36,6 +37,7 @@ class AppProviders extends StatelessWidget {
     this.settingsStorage,
     this.authService,
     this.cloudServiceFactory,
+    this.onlineChanges,
   });
 
   final TransactionRepository transactionRepository;
@@ -60,6 +62,10 @@ class AppProviders extends StatelessWidget {
   /// main.dart mengisi versi Firestore; kalau null (test), tidak ada cloud
   /// dan `CloudTransactionService?` bernilai null.
   final CloudTransactionService Function(String uid)? cloudServiceFactory;
+
+  /// `true` saat koneksi internet kembali (dari connectivity_plus di
+  /// main.dart). Memicu sinkronisasi draft. Null di test.
+  final Stream<bool>? onlineChanges;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +124,31 @@ class AppProviders extends StatelessWidget {
         ChangeNotifierProvider<RecurringExpenseState>(
           create: (ctx) => RecurringExpenseState(recurringExpenseRepository)
             ..bindTo(ctx.read<TransactionState>()),
+        ),
+        // Sinkronisasi offline draft → Firestore. Aktif hanya kalau ada cloud
+        // (sudah masuk) dan repository-nya SyncingTransactionRepository
+        // (main.dart). lazy: false supaya langsung berjalan tanpa dibaca.
+        ProxyProvider2<CloudTransactionService?, TransactionState,
+            SyncController?>(
+          lazy: false,
+          update: (_, cloud, transactions, previous) {
+            final repo = transactionRepository;
+            if (cloud == null || repo is! SyncingTransactionRepository) {
+              previous?.dispose();
+              return null;
+            }
+            if (previous != null && identical(previous.cloud, cloud)) {
+              return previous;
+            }
+            previous?.dispose();
+            return SyncController(
+              service: SyncService(repository: repo, cloud: cloud),
+              repository: repo,
+              transactions: transactions,
+              onlineChanges: onlineChanges,
+            )..start();
+          },
+          dispose: (_, controller) => controller?.dispose(),
         ),
       ],
       child: child,
