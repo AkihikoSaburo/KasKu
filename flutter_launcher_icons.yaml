@@ -1,0 +1,12 @@
+# Konfigurasi ikon aplikasi. Jalankan: dart run flutter_launcher_icons
+# Desain: dompet putih di atas indigo #4F46E5 (sama dengan logo halaman Login).
+flutter_launcher_icons:
+  # `true` = menimpa ic_launcher yang sudah ada, jadi AndroidManifest.xml tidak berubah.
+  android: true
+  ios: true
+  image_path: "assets/icon/icon.png"
+  remove_alpha_ios: true
+  min_sdk_android: 21
+  # Adaptive icon Android 8+: latar indigo + dompet putih (aman di zona 66%).
+  adaptive_icon_background: "#4F46E5"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
