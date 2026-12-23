@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Warna splash Android 12+ dari palet Material You (wallpaper), mode gelap.
+     Padanannya di Flutter (dynamic_color):
+       splash_background      = onPrimaryFixed (latar Login, tone 10, sama di kedua mode)
+       splash_icon_background = primary        (kotak logo Login, tone 80)
+       splash_icon            = onPrimary      (ikon logo Login, tone 20) -->
+<resources>
+    <color name="splash_background">@android:color/system_accent1_900</color>
+    <color name="splash_icon_background">@android:color/system_accent1_200</color>
+    <color name="splash_icon">@android:color/system_accent1_800</color>
+</resources>

@@ -5,6 +5,12 @@ flutter_native_splash:
   image: assets/icon/splash_logo.png
 
   # Android 12+ memakai API splash sistem: ikon di dalam lingkaran.
+  # PERHATIAN: warna di bawah TIDAK dipakai lagi. values-v31/styles.xml dan
+  # values-night-v31/styles.xml diedit manual supaya memakai warna Material You
+  # (@android:color/system_accent1_*, lihat values*-v31/colors.xml) dan ikon
+  # vector drawable-v31/splash_icon.xml. Generator ini hanya menerima hex, jadi
+  # setelah menjalankan `dart run flutter_native_splash:create` kembalikan dua
+  # file styles itu: git checkout -- android/app/src/main/res/values*-v31/styles.xml
   android_12:
     color: "#0F172A"
     image: assets/icon/splash_android12.png
