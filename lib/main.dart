@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'firebase_options.dart';
 import 'services/firebase_auth_service.dart';
+import 'services/firebase_notification_service.dart';
 import 'services/firestore_transaction_service.dart';
 import 'services/sync_service.dart';
 import 'storage/kasku_database.dart';
@@ -23,6 +25,8 @@ Future<void> main() async {
   // Hanya dipanggil di sini: test membangun aplikasi lewat AppProviders tanpa
   // Firebase, jadi tidak bergantung pada plugin native.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Notifikasi FCM saat aplikasi di background/terminated (fungsi top-level).
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   // Nama bulan/hari dalam Bahasa Indonesia untuk DateFormat.
   await initializeDateFormatting('id_ID');
   Intl.defaultLocale = 'id_ID';
@@ -54,6 +58,10 @@ Future<void> main() async {
       onlineChanges: Connectivity().onConnectivityChanged
           .map((results) => !results.contains(ConnectivityResult.none))
           .asBroadcastStream(),
+      notificationService: FirebaseNotificationService(
+        FirebaseMessaging.instance,
+        FirebaseFirestore.instance,
+      ),
       child: const KasKuApp(),
     ),
   );
