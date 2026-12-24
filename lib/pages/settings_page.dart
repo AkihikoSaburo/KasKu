@@ -5,6 +5,7 @@ import '../state/auth_state.dart';
 import '../state/settings_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
+import '../widgets/cloud_sync_card.dart';
 import '../widgets/recurring_summary_card.dart';
 
 /// Pengaturan: profil, tema, pintu masuk Pengeluaran wajib, mata uang default,
@@ -39,6 +40,8 @@ class SettingsPage extends StatelessWidget {
           ),
           const _SectionLabel('Akun'),
           const _AccountCard(),
+          const SizedBox(height: 16),
+          const CloudSyncCard(),
         ],
       ),
     );

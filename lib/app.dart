@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'auth_gate.dart';
 import 'services/auth_service.dart';
 import 'services/budget_repository.dart';
+import 'services/cloud_transaction_service.dart';
 import 'services/exchange_rate_service.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
@@ -34,6 +35,7 @@ class AppProviders extends StatelessWidget {
     this.initialMonth,
     this.settingsStorage,
     this.authService,
+    this.cloudServiceFactory,
   });
 
   final TransactionRepository transactionRepository;
@@ -53,6 +55,11 @@ class AppProviders extends StatelessWidget {
   /// Autentikasi. main.dart mengisi `FirebaseAuthService`; kalau null (test),
   /// dipakai [InMemoryAuthService] yang sudah masuk jika [startLoggedIn].
   final AuthService? authService;
+
+  /// Membuat penyimpanan cloud (Firestore) untuk uid yang sedang masuk.
+  /// main.dart mengisi versi Firestore; kalau null (test), tidak ada cloud
+  /// dan `CloudTransactionService?` bernilai null.
+  final CloudTransactionService Function(String uid)? cloudServiceFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +91,16 @@ class AppProviders extends StatelessWidget {
                   signedInAs: startLoggedIn ? InMemoryAuthService.demoUser : null,
                 ),
           ),
+        ),
+        // Cloud mengikuti pengguna yang masuk: null saat keluar, dibuat ulang
+        // kalau uid berganti.
+        ProxyProvider<AuthState, CloudTransactionService?>(
+          update: (_, auth, previous) {
+            final uid = auth.uid;
+            final factory = cloudServiceFactory;
+            if (uid == null || factory == null) return null;
+            return previous?.uid == uid ? previous : factory(uid);
+          },
         ),
         ChangeNotifierProvider<TransactionState>(
           create: (_) => TransactionState(

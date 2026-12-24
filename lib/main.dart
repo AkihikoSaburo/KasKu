@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'firebase_options.dart';
 import 'services/firebase_auth_service.dart';
+import 'services/firestore_transaction_service.dart';
 import 'storage/kasku_database.dart';
 import 'storage/shared_prefs_settings_storage.dart';
 import 'storage/sqlite_budget_repository.dart';
@@ -43,6 +45,8 @@ Future<void> main() async {
       recurringExpenseRepository: recurringRepo,
       settingsStorage: settingsStorage,
       authService: FirebaseAuthService(FirebaseAuth.instance),
+      cloudServiceFactory: (uid) =>
+          FirestoreTransactionService(FirebaseFirestore.instance, uid),
       child: const KasKuApp(),
     ),
   );
