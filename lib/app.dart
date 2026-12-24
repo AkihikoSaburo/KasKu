@@ -3,14 +3,13 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'pages/home_shell.dart';
-import 'pages/login_page.dart';
+import 'auth_gate.dart';
+import 'services/auth_service.dart';
 import 'services/budget_repository.dart';
 import 'services/exchange_rate_service.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
 import 'services/transaction_repository.dart';
-import 'storage/session_storage.dart';
 import 'storage/settings_storage.dart';
 import 'state/auth_state.dart';
 import 'state/budget_state.dart';
@@ -34,7 +33,7 @@ class AppProviders extends StatelessWidget {
     this.startLoggedIn = false,
     this.initialMonth,
     this.settingsStorage,
-    this.sessionStorage,
+    this.authService,
   });
 
   final TransactionRepository transactionRepository;
@@ -51,9 +50,9 @@ class AppProviders extends StatelessWidget {
   /// kalau null (test), dipakai [InMemorySettingsStorage].
   final SettingsStorage? settingsStorage;
 
-  /// Sesi login (sementara, sebelum Firebase Auth). Kalau null (test),
-  /// dipakai sesi in-memory, sehingga hanya [startLoggedIn] yang menentukan.
-  final SessionStorage? sessionStorage;
+  /// Autentikasi. main.dart mengisi `FirebaseAuthService`; kalau null (test),
+  /// dipakai [InMemoryAuthService] yang sudah masuk jika [startLoggedIn].
+  final AuthService? authService;
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +79,10 @@ class AppProviders extends StatelessWidget {
         ),
         ChangeNotifierProvider<AuthState>(
           create: (_) => AuthState(
-            initiallyLoggedIn: startLoggedIn,
-            sessionStorage: sessionStorage,
+            authService ??
+                InMemoryAuthService(
+                  signedInAs: startLoggedIn ? InMemoryAuthService.demoUser : null,
+                ),
           ),
         ),
         ChangeNotifierProvider<TransactionState>(
@@ -130,20 +131,8 @@ class KasKuApp extends StatelessWidget {
         locale: const Locale('id', 'ID'),
         supportedLocales: const [Locale('id', 'ID')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: const AuthSwitch(),
+        home: const AuthGate(),
       ),
     );
-  }
-}
-
-/// SEMENTARA: pilih halaman berdasarkan [AuthState.isLoggedIn].
-/// Nanti diganti `AuthGate` berbasis Firebase Auth.
-class AuthSwitch extends StatelessWidget {
-  const AuthSwitch({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final loggedIn = context.select<AuthState, bool>((s) => s.isLoggedIn);
-    return loggedIn ? const HomeShell() : const LoginPage();
   }
 }

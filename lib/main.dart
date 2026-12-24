@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -5,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'firebase_options.dart';
+import 'services/firebase_auth_service.dart';
 import 'storage/kasku_database.dart';
-import 'storage/shared_prefs_session_storage.dart';
 import 'storage/shared_prefs_settings_storage.dart';
 import 'storage/sqlite_budget_repository.dart';
 import 'storage/sqlite_recurring_expense_repository.dart';
@@ -22,11 +23,10 @@ Future<void> main() async {
   await initializeDateFormatting('id_ID');
   Intl.defaultLocale = 'id_ID';
 
-  // Preferensi (tema, mata uang default) dan sesi login dibaca sebelum runApp:
-  // tema tersimpan langsung dipakai di frame pertama, dan pengguna yang sudah
-  // login langsung masuk ke Beranda tanpa melihat halaman Login.
+  // Preferensi (tema, mata uang default) dibaca sebelum runApp: tema
+  // tersimpan langsung dipakai di frame pertama. Sesi login disimpan Firebase
+  // Auth sendiri (lihat AuthGate).
   final settingsStorage = await SharedPrefsSettingsStorage.create();
-  final sessionStorage = await SharedPrefsSessionStorage.create();
 
   // Data tersimpan permanen di SQLite (kasku.db). Satu-satunya tempat
   // repository dipilih: UI dan state hanya mengenal interface-nya. Test
@@ -42,7 +42,7 @@ Future<void> main() async {
       budgetRepository: budgetRepo,
       recurringExpenseRepository: recurringRepo,
       settingsStorage: settingsStorage,
-      sessionStorage: sessionStorage,
+      authService: FirebaseAuthService(FirebaseAuth.instance),
       child: const KasKuApp(),
     ),
   );
