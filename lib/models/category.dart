@@ -11,6 +11,8 @@ class Category {
     required this.name,
     required this.type,
     required this.iconCodePoint,
+    this.colorIndex = 0,
+    this.archived = false,
   });
 
   final String id;
@@ -18,11 +20,21 @@ class Category {
   final TransactionType type;
   final int iconCodePoint;
 
+  /// Urutan warna untuk kategori buatan pengguna (lihat `categoryColor()`).
+  /// Kategori bawaan punya warna sendiri, jadi nilai ini tidak dipakai.
+  final int colorIndex;
+
+  /// Sudah dihapus pengguna: tidak bisa dipilih lagi, tetapi transaksi lama
+  /// tetap memakai nama dan ikonnya.
+  final bool archived;
+
   factory Category.fromJson(Map<String, dynamic> json) => Category(
         id: json['id'] as String,
         name: json['name'] as String,
         type: TransactionType.values.byName(json['type'] as String),
         iconCodePoint: json['iconCodePoint'] as int,
+        colorIndex: json['colorIndex'] as int,
+        archived: json['archived'] as bool,
       );
 
   Map<String, dynamic> toJson() => {
@@ -30,13 +42,27 @@ class Category {
         'name': name,
         'type': type.name,
         'iconCodePoint': iconCodePoint,
+        'colorIndex': colorIndex,
+        'archived': archived,
       };
 
-  /// Untuk SQLite bentuknya sama dengan JSON (semua kolom sudah tipe dasar).
-  factory Category.fromMap(Map<String, dynamic> map) => Category.fromJson(map);
-  Map<String, dynamic> toMap() => toJson();
+  /// Untuk SQLite bentuknya sama dengan JSON, kecuali bool disimpan 0/1.
+  factory Category.fromMap(Map<String, dynamic> map) =>
+      Category.fromJson({...map, 'archived': map['archived'] == 1});
+  Map<String, dynamic> toMap() => {...toJson(), 'archived': archived ? 1 : 0};
 
-  /// Kategori bawaan aplikasi.
+  Category copyWith({String? name, int? iconCodePoint, bool? archived}) =>
+      Category(
+        id: id,
+        name: name ?? this.name,
+        type: type,
+        iconCodePoint: iconCodePoint ?? this.iconCodePoint,
+        colorIndex: colorIndex,
+        archived: archived ?? this.archived,
+      );
+
+  /// Kategori bawaan aplikasi. Kategori buatan pengguna ada di
+  /// `CategoryState`; cari kategori dari id lewat `CategoryState.byId`.
   static final List<Category> defaults = [
     // Pengeluaran
     Category(
@@ -64,11 +90,14 @@ class Category {
         name: 'Hiburan',
         type: TransactionType.expense,
         iconCodePoint: Icons.movie.codePoint),
+    // Tidak bisa dipilih lagi (diganti kategori buatan sendiri). Tetap ada
+    // untuk transaksi lama dan untuk id yang tidak dikenal.
     Category(
         id: 'lainnya',
         name: 'Lainnya',
         type: TransactionType.expense,
-        iconCodePoint: Icons.more_horiz.codePoint),
+        iconCodePoint: Icons.more_horiz.codePoint,
+        archived: true),
     // Pemasukan
     Category(
         id: 'kiriman',
@@ -87,19 +116,21 @@ class Category {
         iconCodePoint: Icons.payments.codePoint),
   ];
 
+  /// Kategori bawaan yang bisa dipilih.
   static List<Category> ofType(TransactionType type) =>
-      defaults.where((c) => c.type == type).toList();
-
-  /// Cari kategori bawaan berdasarkan id. Kalau tidak ketemu, kembalikan
-  /// kategori "Lainnya" agar UI tidak crash.
-  static Category byId(String id) => defaults.firstWhere(
-        (c) => c.id == id,
-        orElse: () => defaults.firstWhere((c) => c.id == 'lainnya'),
-      );
+      defaults.where((c) => c.type == type && !c.archived).toList();
 
   @override
-  bool operator ==(Object other) => other is Category && other.id == id;
+  bool operator ==(Object other) =>
+      other is Category &&
+      other.id == id &&
+      other.name == name &&
+      other.type == type &&
+      other.iconCodePoint == iconCodePoint &&
+      other.colorIndex == colorIndex &&
+      other.archived == archived;
 
   @override
-  int get hashCode => id.hashCode;
+  int get hashCode =>
+      Object.hash(id, name, type, iconCodePoint, colorIndex, archived);
 }

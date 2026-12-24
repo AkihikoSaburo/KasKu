@@ -39,7 +39,7 @@ String formatMoney(double value, String currency) {
     locale: 'id_ID',
     name: currency,
     symbol: '$currency ',
-    decimalDigits: currency == 'JPY' ? 0 : 2,
+    decimalDigits: currencyHasDecimals(currency) ? 2 : 0,
   ).format(value);
 }
 
@@ -53,6 +53,15 @@ String formatLongDate(DateTime date) =>
 
 /// "3 Mei"
 String formatShortDate(DateTime date) => DateFormat('d MMM', 'id_ID').format(date);
+
+final NumberFormat _amountInput = NumberFormat('#,##0.##', 'id_ID');
+
+/// Isi awal field nominal: 1500000 -> "1.500.000", 12.5 -> "12,5".
+String formatAmountInput(double value) => _amountInput.format(value);
+
+/// Mata uang yang memakai angka di belakang koma.
+bool currencyHasDecimals(String currency) =>
+    currency != 'IDR' && currency != 'JPY';
 
 /// Mengubah input pengguna seperti "1.500.000" atau "12,50" menjadi double.
 /// Aturan:

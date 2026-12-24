@@ -17,13 +17,27 @@ const Map<String, (Color light, Color dark)> _kCategoryColors = {
   'lainnya': (Color(0xFF94A3B8), Color(0xFF94A3B8)),
 };
 
+/// Warna untuk kategori buatan pengguna, dipilih lewat [Category.colorIndex].
+/// Sengaja berbeda dari warna kategori bawaan supaya donat tetap terbaca.
+const List<(Color light, Color dark)> kCustomCategoryColors = [
+  (Color(0xFF8B5CF6), Color(0xFFA78BFA)), // ungu
+  (Color(0xFFEC4899), Color(0xFFF472B6)), // pink
+  (Color(0xFF14B8A6), Color(0xFF2DD4BF)), // toska
+  (Color(0xFFF97316), Color(0xFFFB923C)), // oranye
+  (Color(0xFF65A30D), Color(0xFFA3E635)), // hijau limau
+  (Color(0xFFA16207), Color(0xFFCA8A04)), // cokelat
+  (Color(0xFFC026D3), Color(0xFFE879F9)), // magenta
+  (Color(0xFF0891B2), Color(0xFF22D3EE)), // sian
+];
+
 /// Warna aksen kategori (ikon, bar, segmen donat). Kategori pemasukan
 /// memakai warna pemasukan.
 Color categoryColor(BuildContext context, Category category) {
   if (category.type == TransactionType.income) {
     return KasKuColors.of(context).income;
   }
-  final pair = _kCategoryColors[category.id] ?? _kCategoryColors['lainnya']!;
+  final pair = _kCategoryColors[category.id] ??
+      kCustomCategoryColors[category.colorIndex % kCustomCategoryColors.length];
   return Theme.of(context).brightness == Brightness.dark ? pair.$2 : pair.$1;
 }
 

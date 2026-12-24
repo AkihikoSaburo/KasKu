@@ -17,6 +17,7 @@ import 'services/sync_service.dart';
 import 'storage/account_databases.dart';
 import 'storage/shared_prefs_settings_storage.dart';
 import 'storage/sqlite_budget_repository.dart';
+import 'storage/sqlite_category_repository.dart';
 import 'storage/sqlite_document_store.dart';
 import 'storage/sqlite_recurring_expense_repository.dart';
 import 'storage/sqlite_transaction_repository.dart';
@@ -49,9 +50,13 @@ Future<void> main() async {
   // Dibungkus supaya perubahan lokal memicu sinkronisasi ke Firestore.
   final transactionRepo =
       SyncingTransactionRepository(SqliteTransactionRepository(databases.current));
-  // Antrean anggaran + tagihan yang dikirim ke Firestore.
+  // Antrean anggaran, tagihan, dan kategori yang dikirim ke Firestore.
   final documents = SqliteDocumentStore(databases.current);
   final budgetRepo = SqliteBudgetRepository(
+    databases.current,
+    onChanged: documents.notifyChanged,
+  );
+  final categoryRepo = SqliteCategoryRepository(
     databases.current,
     onChanged: documents.notifyChanged,
   );
@@ -65,6 +70,7 @@ Future<void> main() async {
       transactionRepository: transactionRepo,
       budgetRepository: budgetRepo,
       recurringExpenseRepository: recurringRepo,
+      categoryRepository: categoryRepo,
       settingsStorage: settingsStorage,
       authService: authService,
       documentStore: documents,

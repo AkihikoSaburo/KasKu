@@ -6,6 +6,7 @@ import '../models/category.dart';
 import '../services/report_service.dart';
 import '../state/auth_state.dart';
 import '../state/budget_state.dart';
+import '../state/category_state.dart';
 import '../state/recurring_expense_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
@@ -516,6 +517,7 @@ class _ExpenseByCategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final byCategory = context.watch<TransactionState>().expenseByCategory;
     final budgets = context.watch<BudgetState>();
+    final categories = context.watch<CategoryState>();
     final total = byCategory.values.fold(0.0, (a, b) => a + b);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -533,7 +535,7 @@ class _ExpenseByCategoryCard extends StatelessWidget {
     final rows = [
       for (final e in byCategory.entries)
         _CategoryData(
-          category: Category.byId(e.key),
+          category: categories.byId(e.key),
           amount: e.value,
           share: total == 0 ? 0 : e.value / total,
           limit: budgets.budgetFor(e.key)?.limit,
@@ -820,13 +822,14 @@ class _ReportCardState extends State<_ReportCard> {
   void _send() {
     final tx = context.read<TransactionState>();
     final service = context.read<ReportService>();
+    final categories = context.read<CategoryState>();
     final month = formatMonth(tx.selectedMonthDate);
     final body = StringBuffer()
       ..writeln('Pemasukan: ${formatRupiah(tx.totalIncome)}')
       ..writeln('Pengeluaran: ${formatRupiah(tx.totalExpense)}')
       ..writeln('Saldo: ${formatRupiah(tx.balance)}');
     tx.expenseByCategory.forEach((id, value) {
-      body.writeln('- ${Category.byId(id).name}: ${formatRupiah(value)}');
+      body.writeln('- ${categories.byId(id).name}: ${formatRupiah(value)}');
     });
     setState(() {
       _future = service.sendMonthlyReport(

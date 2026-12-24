@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 import 'auth_gate.dart';
 import 'services/auth_service.dart';
 import 'services/budget_repository.dart';
+import 'services/category_repository.dart';
 import 'services/cloud_transaction_service.dart';
 import 'services/exchange_rate_service.dart';
+import 'services/in_memory_category_repository.dart';
 import 'services/notification_service.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
@@ -17,6 +19,7 @@ import 'services/transaction_repository.dart';
 import 'storage/settings_storage.dart';
 import 'state/auth_state.dart';
 import 'state/budget_state.dart';
+import 'state/category_state.dart';
 import 'state/recurring_expense_state.dart';
 import 'state/settings_state.dart';
 import 'state/transaction_state.dart';
@@ -33,6 +36,7 @@ class AppProviders extends StatelessWidget {
     required this.budgetRepository,
     required this.recurringExpenseRepository,
     required this.child,
+    this.categoryRepository,
     this.httpClient,
     this.startLoggedIn = false,
     this.initialMonth,
@@ -48,6 +52,10 @@ class AppProviders extends StatelessWidget {
   final BudgetRepository budgetRepository;
   final RecurringExpenseRepository recurringExpenseRepository;
   final Widget child;
+
+  /// Kategori buatan pengguna. main.dart mengisi versi SQLite; kalau null
+  /// (test), dipakai [InMemoryCategoryRepository].
+  final CategoryRepository? categoryRepository;
 
   /// Kalau null, dibuat `http.Client()` baru dan ditutup saat app dibuang.
   final http.Client? httpClient;
@@ -71,7 +79,7 @@ class AppProviders extends StatelessWidget {
   /// main.dart). Memicu sinkronisasi draft. Null di test.
   final Stream<bool>? onlineChanges;
 
-  /// Anggaran dan tagihan yang ikut disinkronkan. Null di test.
+  /// Anggaran, tagihan, dan kategori yang ikut disinkronkan. Null di test.
   final SyncableDocumentStore? documentStore;
 
   /// Notifikasi push (FCM). main.dart mengisi versi Firebase; null di test.
@@ -127,6 +135,13 @@ class AppProviders extends StatelessWidget {
           )
             ..bindTo(ctx.read<AuthState>())
             ..loadMonth(),
+        ),
+        // Kategori bawaan + buatan pengguna. Mengikuti akun lewat
+        // TransactionState.
+        ChangeNotifierProvider<CategoryState>(
+          create: (ctx) => CategoryState(
+            categoryRepository ?? InMemoryCategoryRepository(),
+          )..bindTo(ctx.read<TransactionState>()),
         ),
         // BudgetState mengikuti bulan & pengeluaran dari TransactionState.
         ChangeNotifierProvider<BudgetState>(

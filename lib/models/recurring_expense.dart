@@ -105,7 +105,7 @@ class RecurringExpense {
     (name: 'Token listrik', categoryId: 'kos', dueDay: 5),
     (name: 'Air', categoryId: 'kos', dueDay: 5),
     (name: 'WiFi', categoryId: 'kos', dueDay: 10),
-    (name: 'Laundry', categoryId: 'lainnya', dueDay: 15),
+    (name: 'Laundry', categoryId: 'kos', dueDay: 15),
     (name: 'Gas / galon', categoryId: 'kos', dueDay: 20),
   ];
 }

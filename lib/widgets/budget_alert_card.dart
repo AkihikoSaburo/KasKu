@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/category.dart';
 import '../pages/home_shell.dart';
 import '../state/budget_state.dart';
+import '../state/category_state.dart';
 import '../theme.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
@@ -23,10 +24,11 @@ class BudgetAlertCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final budgets = context.watch<BudgetState>();
+    final categories = context.watch<CategoryState>();
     final items = [
       for (final id in budgets.overBudgetCategoryIds)
         _OverItem(
-          category: Category.byId(id),
+          category: categories.byId(id),
           limit: budgets.budgetFor(id)!.limit,
           spent: budgets.spentFor(id),
         ),

@@ -12,10 +12,10 @@ class PendingDocument {
   final Map<String, dynamic>? data;
 }
 
-/// Penyimpanan lokal anggaran dan tagihan yang ikut disinkronkan.
+/// Penyimpanan lokal anggaran, tagihan, dan kategori yang ikut disinkronkan.
 ///
 /// Transaksi punya `syncStatus` sendiri (`SyncableTransactionRepository`).
-/// Anggaran dan tagihan memakai antrean: setiap perubahan mencatat dokumen
+/// Yang lain memakai antrean: setiap perubahan mencatat dokumen
 /// mana yang berubah, lalu antrean itu dikirim saat online.
 ///
 /// [push] dan [restore] menerima fungsi, bukan daftar: database akun dipilih

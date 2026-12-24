@@ -5,15 +5,16 @@ import 'synced_tables.dart';
 
 /// Database SQLite lokal KasKu. File-nya satu per akun, lihat `AccountDatabases`.
 ///
-/// Empat tabel, sesuai `toMap()` di model:
+/// Lima tabel, sesuai `toMap()` di model:
 /// - `transactions`: cache transaksi + status sinkron (`syncStatus` draft/synced)
 /// - `budgets`: anggaran per kategori per bulan
 /// - `recurring_expenses`: pengeluaran wajib (tagihan rutin)
 /// - `recurring_payments`: catatan bayar tagihan per bulan,
 ///   PRIMARY KEY (recurringId, year, month)
+/// - `categories` (versi 3): kategori buatan pengguna
 ///
-/// Ditambah `pending_docs` (versi 2): antrean anggaran dan tagihan yang belum
-/// terkirim ke cloud.
+/// Ditambah `pending_docs` (versi 2): antrean anggaran, tagihan, dan kategori
+/// yang belum terkirim ke cloud.
 ///
 /// Semua query di repository memakai parameter `?` (parameterized), tidak
 /// pernah menyambung nilai ke string SQL.
@@ -22,7 +23,7 @@ class KasKuDatabase {
 
   /// Nama file versi lama (satu database untuk semua akun).
   static const String fileName = 'kasku.db';
-  static const int version = 2;
+  static const int version = 3;
 
   /// Membuka (dan membuat bila belum ada) database di folder database
   /// aplikasi. [factory] dan [path] bisa diganti di test, mis.
@@ -101,8 +102,22 @@ class KasKuDatabase {
     ''');
 
     await batch.commit(noResult: true);
+    await _createCategories(db);
     await _createPendingDocs(db);
   }
+
+  /// Hanya kategori buatan pengguna; kategori bawaan ada di kode
+  /// (`Category.defaults`).
+  static Future<void> _createCategories(Database db) => db.execute('''
+        CREATE TABLE categories (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          type TEXT NOT NULL,
+          iconCodePoint INTEGER NOT NULL,
+          colorIndex INTEGER NOT NULL,
+          archived INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
 
   static Future<void> _createPendingDocs(Database db) => db.execute('''
         CREATE TABLE pending_docs (
@@ -115,7 +130,10 @@ class KasKuDatabase {
 
   /// Versi 1 → 2: anggaran dan tagihan yang sudah ada masuk antrean, jadi
   /// ikut terkirim ke cloud setelah aplikasi diperbarui.
+  /// Versi 2 → 3: tabel kategori buatan pengguna. Dibuat lebih dulu karena
+  /// `SyncedTable.values` sudah menyebutnya.
   static Future<void> _onUpgrade(Database db, int from, int to) async {
+    if (from < 3) await _createCategories(db);
     if (from < 2) {
       await _createPendingDocs(db);
       for (final table in SyncedTable.values) {

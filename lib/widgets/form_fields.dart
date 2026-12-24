@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/category.dart';
+import '../utils/amount_input_formatter.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 
@@ -26,7 +28,7 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
-/// Grid kategori 3 kolom (pengganti dropdown).
+/// Grid kategori 3 kolom (pengganti dropdown), diakhiri sel "Buat baru".
 class CategoryGrid extends StatelessWidget {
   const CategoryGrid({
     super.key,
@@ -34,12 +36,14 @@ class CategoryGrid extends StatelessWidget {
     required this.selectedId,
     required this.cellColor,
     required this.onSelected,
+    required this.onCreate,
   });
 
   final List<Category> categories;
   final String selectedId;
   final Color cellColor;
   final ValueChanged<String> onSelected;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +100,55 @@ class CategoryGrid extends StatelessWidget {
               );
             },
           ),
+        _CreateCell(onTap: onCreate),
       ],
+    );
+  }
+}
+
+/// Sel bergaris tepi di akhir [CategoryGrid] untuk membuat kategori sendiri.
+class _CreateCell extends StatelessWidget {
+  const _CreateCell({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.add, size: 22, color: scheme.primary),
+                const SizedBox(height: 6),
+                Text(
+                  'Buat baru',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -113,7 +165,7 @@ class CenteredAmountField extends FormField<String> {
     required TextEditingController controller,
     required Widget leading,
     required FormFieldValidator<String> validator,
-    TextInputType keyboardType = TextInputType.number,
+    bool allowDecimal = false,
     TextInputAction textInputAction = TextInputAction.next,
     ValueChanged<String>? onChanged,
   }) : super(
@@ -138,7 +190,12 @@ class CenteredAmountField extends FormField<String> {
                          constraints: const BoxConstraints(minWidth: 48),
                          child: TextField(
                            controller: controller,
-                           keyboardType: keyboardType,
+                           keyboardType: TextInputType.numberWithOptions(
+                             decimal: allowDecimal,
+                           ),
+                           inputFormatters: <TextInputFormatter>[
+                             AmountInputFormatter(allowDecimal: allowDecimal),
+                           ],
                            textInputAction: textInputAction,
                            style: text.displayMedium,
                            decoration: InputDecoration(

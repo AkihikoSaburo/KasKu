@@ -2,12 +2,13 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../models/category.dart';
 import '../models/recurring_expense.dart';
 import '../state/budget_state.dart';
+import '../state/category_state.dart';
 import '../state/recurring_expense_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
+import '../utils/amount_input_formatter.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
@@ -263,7 +264,7 @@ class _RecurringTile extends StatelessWidget {
     final text = theme.textTheme;
     final colors = KasKuColors.of(context);
     final status = state.statusOf(e);
-    final category = Category.byId(e.categoryId);
+    final category = context.watch<CategoryState>().byId(e.categoryId);
     final year = state.selectedYear ?? DateTime.now().year;
     final month = state.selectedMonth ?? DateTime.now().month;
     final payment = state.paymentFor(e.id);
@@ -509,12 +510,13 @@ Future<void> payRecurringExpense(
   if (result == null || !context.mounted) return;
 
   final budgets = context.read<BudgetState>();
+  final categories = context.read<CategoryState>();
   final messenger = ScaffoldMessenger.of(context);
   final errorColor = Theme.of(context).colorScheme.error;
   try {
     final t = await state.pay(e, amount: result.amount, date: result.date);
     if (budgets.isOverBudget(t.categoryId)) {
-      final name = Category.byId(t.categoryId).name;
+      final name = categories.byId(t.categoryId).name;
       messenger.showSnackBar(
         SnackBar(
           backgroundColor: errorColor,
@@ -549,7 +551,7 @@ class _PayDialog extends StatefulWidget {
 class _PayDialogState extends State<_PayDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _ctrl = TextEditingController(
-    text: widget.expense.amount.toStringAsFixed(0),
+    text: formatAmountInput(widget.expense.amount),
   );
   late DateTime _date = widget.initialDate;
 
@@ -597,6 +599,7 @@ class _PayDialogState extends State<_PayDialog> {
             TextFormField(
               controller: _ctrl,
               keyboardType: TextInputType.number,
+              inputFormatters: const [AmountInputFormatter()],
               decoration: const InputDecoration(
                 labelText: 'Nominal dibayar',
                 prefixText: 'Rp ',
