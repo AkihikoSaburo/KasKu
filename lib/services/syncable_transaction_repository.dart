@@ -20,4 +20,17 @@ abstract class SyncableTransactionRepository implements TransactionRepository {
   /// sudah diedit lagi setelah dikirim (`updatedAt` di database lebih baru),
   /// statusnya tetap draft supaya editan terbaru ikut dikirim berikutnya.
   Future<void> markSynced(String id, {required DateTime updatedAt});
+
+  /// Pulihkan transaksi dari cloud (mis. setelah aplikasi dipasang ulang).
+  /// Mengembalikan jumlah transaksi yang ditambah atau diperbarui.
+  ///
+  /// - Belum ada di HP → ditambahkan sebagai synced.
+  /// - Ada, sudah synced, dan versi cloud lebih baru → diperbarui.
+  /// - Masih draft di HP → dibiarkan, karena editan di HP belum terkirim.
+  /// - Ada di HP tapi tidak ada di cloud → dibiarkan, tidak dihapus.
+  ///
+  /// Berupa fungsi [fetch], bukan daftar jadi: tujuan penyimpanan ditentukan
+  /// SEBELUM mengunduh, jadi kalau akun berganti di tengah jalan, data tidak
+  /// masuk ke database akun lain.
+  Future<int> restore(Future<List<TransactionModel>> Function() fetch);
 }

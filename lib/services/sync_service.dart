@@ -9,7 +9,13 @@ import 'syncable_transaction_repository.dart';
 
 /// Hasil satu putaran sinkronisasi.
 class SyncResult {
-  const SyncResult({this.sent = 0, this.failed = 0, this.queued = false});
+  const SyncResult({
+    this.sent = 0,
+    this.failed = 0,
+    this.queued = false,
+    this.restored = 0,
+    this.restoreFailed = false,
+  });
 
   /// Jumlah draft yang sudah diterima server dan ditandai synced.
   final int sent;
@@ -19,6 +25,12 @@ class SyncResult {
 
   /// Putaran lain masih berjalan, jadi permintaan ini dijalankan setelahnya.
   final bool queued;
+
+  /// Jumlah transaksi yang dipulihkan dari cloud ke HP.
+  final int restored;
+
+  /// Mengambil data dari cloud gagal (dicoba lagi otomatis).
+  final bool restoreFailed;
 }
 
 /// Mengirim transaksi berstatus draft (SQLite) ke cloud (Firestore).
@@ -42,9 +54,6 @@ class SyncService {
   final Duration timeout;
 
   bool _running = false;
-
-  /// `true` selama satu putaran [syncDrafts] masih berjalan.
-  bool get isRunning => _running;
 
   /// Kirim semua draft. Kalau putaran sebelumnya masih berjalan, langsung
   /// kembali tanpa mengirim apa pun.
@@ -74,6 +83,11 @@ class SyncService {
       _running = false;
     }
   }
+
+  /// Ambil semua transaksi akun ini dari cloud ke HP. Melempar error kalau
+  /// server tidak bisa dihubungi. Mengembalikan jumlah yang dipulihkan.
+  Future<int> restore() =>
+      repository.restore(() => cloud.fetchAll().timeout(timeout));
 
   /// Hapus di cloud. Gagal (mis. offline) diabaikan: keterbatasan yang
   /// dicatat di laporan, hapus saat offline tidak disinkronkan.
@@ -129,15 +143,24 @@ class SyncingTransactionRepository implements SyncableTransactionRepository {
   @override
   Future<void> markSynced(String id, {required DateTime updatedAt}) =>
       _inner.markSynced(id, updatedAt: updatedAt);
+
+  // Tanpa onChanged: data dari cloud sudah tersinkron.
+  @override
+  Future<int> restore(Future<List<TransactionModel>> Function() fetch) =>
+      _inner.restore(fetch);
 }
 
 /// Menentukan KAPAN sinkronisasi dijalankan:
 /// 1. saat dimulai (aplikasi dibuka / setelah login),
 /// 2. setelah transaksi ditambah/diedit (lewat [SyncingTransactionRepository]),
-/// 3. saat koneksi internet kembali ([onlineChanges] memancarkan `true`).
+/// 3. saat koneksi internet kembali ([onlineChanges] memancarkan `true`),
+/// 4. otomatis dengan jeda kalau putaran sebelumnya gagal ([retryDelay]).
 ///
-/// Setelah ada yang terkirim, [TransactionState.loadMonth] dipanggil supaya
-/// "Status sinkron" di Detail transaksi ikut berubah menjadi "Tersinkron".
+/// Satu putaran = kirim draft, lalu (sekali per login) pulihkan transaksi dari
+/// cloud, supaya data mengikuti akun walaupun aplikasi dipasang ulang.
+///
+/// Setelah ada yang berubah, [TransactionState.loadMonth] dipanggil supaya
+/// daftar transaksi dan "Status sinkron" ikut diperbarui.
 class SyncController {
   SyncController({
     required this.service,
@@ -145,7 +168,8 @@ class SyncController {
     required this.transactions,
     this.onlineChanges,
     this.debounce = const Duration(seconds: 1),
-  });
+    this.retryDelay = const Duration(seconds: 30),
+  }) : _nextRetry = retryDelay;
 
   final SyncService service;
   final SyncingTransactionRepository repository;
@@ -156,12 +180,23 @@ class SyncController {
   /// putaran.
   final Duration debounce;
 
+  /// Jeda percobaan ulang setelah gagal. Digandakan setiap gagal lagi, paling
+  /// lama [maxRetryDelay], supaya tidak boros baterai saat lama offline.
+  final Duration retryDelay;
+  static const Duration maxRetryDelay = Duration(minutes: 5);
+  Duration _nextRetry;
+
   StreamSubscription<bool>? _onlineSub;
   Timer? _timer;
   bool _disposed = false;
 
+  bool _running = false;
+
   /// Ada pemicu yang datang saat putaran lain masih berjalan.
   bool _syncAgain = false;
+
+  /// Data cloud sudah berhasil dipulihkan sejak login/aplikasi dibuka.
+  bool _restored = false;
 
   CloudTransactionService get cloud => service.cloud;
 
@@ -169,16 +204,20 @@ class SyncController {
     repository.onChanged = schedule;
     repository.onDeleted = (id) => unawaited(service.deleteRemote(id));
     _onlineSub = onlineChanges?.listen((online) {
-      if (online) schedule();
+      if (!online) return;
+      _nextRetry = retryDelay;
+      schedule();
     });
     schedule();
   }
 
   /// Jadwalkan sinkron setelah [debounce].
-  void schedule() {
+  void schedule() => _scheduleIn(debounce);
+
+  void _scheduleIn(Duration delay) {
     if (_disposed) return;
     _timer?.cancel();
-    _timer = Timer(debounce, () => unawaited(syncNow()));
+    _timer = Timer(delay, () => unawaited(syncNow()));
   }
 
   /// Sinkron sekarang (juga dipakai tombol "Sinkronkan sekarang").
@@ -189,24 +228,55 @@ class SyncController {
   /// koneksi sudah kembali.
   Future<SyncResult> syncNow() async {
     if (_disposed) return const SyncResult();
-    if (service.isRunning) {
+    if (_running) {
       _syncAgain = true;
       return const SyncResult(queued: true);
     }
-    SyncResult result;
+    _running = true;
+    final SyncResult result;
     try {
-      result = await service.syncDrafts();
+      result = await _runOnce();
+    } finally {
+      _running = false;
+    }
+    if (_disposed) return result;
+
+    if (_syncAgain) {
+      _syncAgain = false;
+      schedule();
+    } else if (result.failed > 0 || result.restoreFailed) {
+      _scheduleIn(_nextRetry);
+      final doubled = _nextRetry * 2;
+      _nextRetry = doubled < maxRetryDelay ? doubled : maxRetryDelay;
+    } else {
+      _nextRetry = retryDelay;
+    }
+    if (result.sent > 0 || result.restored > 0) await transactions.loadMonth();
+    return result;
+  }
+
+  Future<SyncResult> _runOnce() async {
+    var pushed = const SyncResult();
+    try {
+      pushed = await service.syncDrafts();
     } catch (e) {
       debugPrint('Sinkronisasi gagal: $e');
-      return const SyncResult();
-    } finally {
-      if (_syncAgain) {
-        _syncAgain = false;
-        schedule();
-      }
     }
-    if (result.sent > 0 && !_disposed) await transactions.loadMonth();
-    return result;
+    if (_restored || _disposed) return pushed;
+
+    var restored = 0;
+    try {
+      restored = await service.restore();
+      _restored = true;
+    } catch (e) {
+      debugPrint('Pulihkan data dari cloud gagal, dicoba lagi nanti: $e');
+    }
+    return SyncResult(
+      sent: pushed.sent,
+      failed: pushed.failed,
+      restored: restored,
+      restoreFailed: !_restored,
+    );
   }
 
   void dispose() {

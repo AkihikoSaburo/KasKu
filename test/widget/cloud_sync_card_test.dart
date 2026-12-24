@@ -95,4 +95,22 @@ void main() {
     await tester.pump();
     expect(cloud.docs.keys, ['a']);
   });
+
+  testWidgets('tombol sinkron: data cloud dipulihkan → jumlahnya ditampilkan',
+      (tester) async {
+    await pumpCard(tester);
+    cloud.docs['b'] = TransactionModel(
+      id: 'b',
+      amount: 5000,
+      currency: 'IDR',
+      amountIdr: 5000,
+      categoryId: 'makan',
+      type: TransactionType.expense,
+      date: DateTime(2026, 5, 4),
+      updatedAt: DateTime(2026, 5, 4),
+    );
+
+    await tapSync(tester);
+    expect(find.text('1 transaksi dipulihkan dari cloud'), findsOneWidget);
+  });
 }

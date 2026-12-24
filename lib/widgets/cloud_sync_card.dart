@@ -200,6 +200,10 @@ class _SyncNowButtonState extends State<_SyncNowButton> {
     } else if (result.failed > 0) {
       message =
           '${result.sent} terkirim, ${result.failed} gagal (dicoba lagi nanti)';
+    } else if (result.restoreFailed) {
+      message = 'Gagal mengambil data dari cloud, dicoba lagi otomatis';
+    } else if (result.restored > 0) {
+      message = '${result.restored} transaksi dipulihkan dari cloud';
     } else if (result.sent > 0) {
       message = '${result.sent} transaksi terkirim ke cloud';
     } else {

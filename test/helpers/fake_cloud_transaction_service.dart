@@ -39,6 +39,17 @@ class FakeCloudTransactionService implements CloudTransactionService {
     docs.remove(id);
   }
 
+  /// Berapa kali data diambil dari server, termasuk yang gagal.
+  int fetchCalls = 0;
+
+  @override
+  Future<List<TransactionModel>> fetchAll() async {
+    fetchCalls++;
+    if (offline) await Completer<void>().future;
+    await gate?.future;
+    return docs.values.toList();
+  }
+
   @override
   Stream<List<TransactionModel>> watchAll() =>
       Stream.value(docs.values.toList());

@@ -73,4 +73,41 @@ class SqliteTransactionRepository implements SyncableTransactionRepository {
       whereArgs: [id, updatedAt.millisecondsSinceEpoch],
     );
   }
+
+  @override
+  Future<int> restore(Future<List<TransactionModel>> Function() fetch) async {
+    final db = await _database(); // sebelum fetch, lihat kontraknya
+    final items = await fetch();
+    return db.transaction((txn) async {
+      var changed = 0;
+      for (final t in items) {
+        final row = t.copyWith(syncStatus: SyncStatus.synced).toMap();
+        final updated = await txn.update(
+          table,
+          row,
+          where: 'id = ? AND syncStatus = ? AND updatedAt < ?',
+          whereArgs: [
+            t.id,
+            SyncStatus.synced.name,
+            t.updatedAt.millisecondsSinceEpoch,
+          ],
+        );
+        if (updated > 0) {
+          changed++;
+          continue;
+        }
+        final existing = await txn.query(
+          table,
+          columns: ['id'],
+          where: 'id = ?',
+          whereArgs: [t.id],
+        );
+        if (existing.isEmpty) {
+          await txn.insert(table, row);
+          changed++;
+        }
+      }
+      return changed;
+    });
+  }
 }

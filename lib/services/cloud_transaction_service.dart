@@ -15,6 +15,11 @@ abstract class CloudTransactionService {
 
   Future<void> delete(String id);
 
+  /// Ambil semua transaksi milik [uid] langsung dari server (bukan cache).
+  /// Melempar error kalau server tidak bisa dihubungi, supaya cache kosong
+  /// tidak dikira "tidak ada data".
+  Future<List<TransactionModel>> fetchAll();
+
   /// Semua transaksi milik [uid], ter-update realtime.
   Stream<List<TransactionModel>> watchAll();
 }

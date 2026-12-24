@@ -28,6 +28,13 @@ class FirestoreTransactionService implements CloudTransactionService {
   Future<void> delete(String id) => _collection.doc(id).delete();
 
   @override
+  Future<List<TransactionModel>> fetchAll() async {
+    final snapshot =
+        await _collection.get(const GetOptions(source: Source.server));
+    return [for (final doc in snapshot.docs) ?_parse(doc.data())];
+  }
+
+  @override
   Stream<List<TransactionModel>> watchAll() => _collection.snapshots().map(
         (snapshot) => [
           for (final doc in snapshot.docs) ?_parse(doc.data()),
