@@ -4,6 +4,8 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kasku/app.dart';
 import 'package:kasku/models/transaction_model.dart';
+import 'package:kasku/pages/dashboard_page.dart';
+import 'package:kasku/pages/home_shell.dart';
 import 'package:kasku/pages/transaction_detail_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,6 +73,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('pindah tab beranimasi dan posisi scroll tetap tersimpan',
+      (tester) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    // Pembungkus animasi = FadeTransition/SlideTransition terdekat di atas
+    // IndexedStack milik HomeShell.
+    final stack = find.descendant(
+      of: find.byType(HomeShell),
+      matching: find.byType(IndexedStack),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.ancestor(of: stack, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+    double dx() => tester
+        .widget<SlideTransition>(
+          find.ancestor(of: stack, matching: find.byType(SlideTransition)).first,
+        )
+        .position
+        .value
+        .dx;
+    ScrollPosition dashboardScroll() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(DashboardPage, skipOffstage: false),
+                matching: find.byType(Scrollable, skipOffstage: false),
+                skipOffstage: false,
+              )
+              .first,
+        )
+        .position;
+
+    expect(opacity(), 1);
+    dashboardScroll().jumpTo(80);
+    await tester.pump();
+
+    // Ke tab di kanan: masuk dari kanan.
+    await tester.tap(find.text('Transaksi').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(opacity(), inExclusiveRange(0, 1));
+    expect(dx(), greaterThan(0));
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+    expect(dx(), 0);
+
+    // Kembali ke tab di kiri: masuk dari kiri, scroll tidak hilang.
+    await tester.tap(find.text('Beranda').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(dx(), lessThan(0));
+    await tester.pumpAndSettle();
+    expect(dashboardScroll().pixels, 80);
   });
 
   testWidgets('layar kecil (320x568) tidak overflow', (tester) async {

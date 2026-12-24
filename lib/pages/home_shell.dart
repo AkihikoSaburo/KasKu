@@ -13,7 +13,8 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell>
+    with SingleTickerProviderStateMixin {
   // Index tab adalah state LOKAL widget ini (tidak dipakai bersama),
   // jadi setState di sini sudah tepat.
   int _index = HomeTabs.beranda;
@@ -25,8 +26,33 @@ class _HomeShellState extends State<HomeShell> {
     SettingsPage(),
   ];
 
+  // Animasi pindah tab. Mulai dari 1 (selesai) supaya tab pertama langsung
+  // tampil. Kalau animasi dimatikan di HP, Flutter mempersingkatnya sendiri.
+  late final AnimationController _tabAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: 1,
+  );
+  late final CurvedAnimation _tabCurve =
+      CurvedAnimation(parent: _tabAnim, curve: Curves.easeOutCubic);
+
+  /// Arah geser: 1 = tab baru di kanan, -1 = di kiri.
+  int _direction = 1;
+
   void _goTo(int index) {
-    if (index != _index) setState(() => _index = index);
+    if (index == _index) return;
+    setState(() {
+      _direction = index > _index ? 1 : -1;
+      _index = index;
+    });
+    _tabAnim.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _tabCurve.dispose();
+    _tabAnim.dispose();
+    super.dispose();
   }
 
   @override
@@ -35,7 +61,18 @@ class _HomeShellState extends State<HomeShell> {
       goTo: _goTo,
       child: Scaffold(
         // IndexedStack menjaga posisi scroll tiap tab saat berpindah.
-        body: IndexedStack(index: _index, children: _pages),
+        // Yang dianimasikan hanya pembungkusnya: tab baru memudar masuk
+        // sambil bergeser sedikit.
+        body: FadeTransition(
+          opacity: _tabCurve,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(0.06 * _direction, 0),
+              end: Offset.zero,
+            ).animate(_tabCurve),
+            child: IndexedStack(index: _index, children: _pages),
+          ),
+        ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
           onDestinationSelected: _goTo,

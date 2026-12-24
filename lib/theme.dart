@@ -62,6 +62,14 @@ class AppTheme {
       fontFamily: fontFamily,
       textTheme: _textTheme,
       scaffoldBackgroundColor: background,
+      // Geser + fade ala M3, tetap mendukung gestur kembali Android. Latar
+      // disamakan dengan halaman supaya warnanya tidak berkedip saat transisi.
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android:
+              PredictiveBackPageTransitionsBuilder(fallbackColor: background),
+        },
+      ),
       extensions: [isDark ? KasKuColors.dark : KasKuColors.light],
       appBarTheme: AppBarTheme(
         backgroundColor: background,
