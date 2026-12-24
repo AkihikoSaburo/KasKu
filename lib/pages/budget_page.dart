@@ -536,6 +536,9 @@ class _BudgetDialogState extends State<_BudgetDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      // Bisa digulir saat keyboard muncul di layar kecil, supaya isi dialog
+      // tidak terjepit atau overflow.
+      scrollable: true,
       title: Text('Anggaran ${widget.category.name}'),
       content: Form(
         key: _formKey,

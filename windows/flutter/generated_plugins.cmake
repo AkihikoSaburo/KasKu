@@ -3,8 +3,11 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  connectivity_plus
   dynamic_color
   firebase_core
+  cloud_firestore
+  firebase_auth
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
