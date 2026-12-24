@@ -8,4 +8,10 @@
     <color name="splash_background">@android:color/system_accent1_900</color>
     <color name="splash_icon_background">@android:color/system_accent1_600</color>
     <color name="splash_icon">@android:color/system_accent1_0</color>
+
+    <!-- Ikon aplikasi (mipmap-anydpi-v31/ic_launcher.xml). Sengaja tidak ada di
+         values-night-v31: launcher menyimpan ikon, jadi warnanya sama di mode
+         terang dan gelap. -->
+    <color name="launcher_background">@android:color/system_accent1_600</color>
+    <color name="launcher_foreground">@android:color/system_accent1_0</color>
 </resources>
