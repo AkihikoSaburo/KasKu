@@ -76,8 +76,6 @@ String authErrorMessage(String code) {
 abstract class AuthService {
   AuthUser? get currentUser;
 
-  String? get currentEmail => currentUser?.email;
-
   /// Memancarkan pengguna saat ini begitu di-listen, lalu setiap kali
   /// berubah (masuk, keluar, sesi dipulihkan saat aplikasi dibuka ulang).
   Stream<AuthUser?> authStateChanges();
@@ -98,11 +96,11 @@ abstract class AuthService {
 
 /// Autentikasi di memori untuk test dan pengembangan tanpa Firebase.
 ///
-/// Tanpa [accounts], email/password apa pun diterima (seperti auth dummy
-/// sebelumnya). Dengan [accounts], password dicek sehingga error bisa diuji.
+/// Tanpa `accounts`, email/password apa pun diterima. Dengan `accounts`,
+/// password dicek sehingga error bisa diuji.
 class InMemoryAuthService extends AuthService {
-    InMemoryAuthService({AuthUser? signedInAs, this._accounts, this.googleError})
-      : _user = signedInAs;
+  InMemoryAuthService({AuthUser? signedInAs, this._accounts, this.googleError})
+    : _user = signedInAs;
 
   /// Kalau diisi, [signInWithGoogle] gagal dengan kode ini.
   final String? googleError;

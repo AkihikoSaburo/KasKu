@@ -11,8 +11,11 @@ import '../theme.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../utils/validators.dart';
 import '../widgets/category_picker.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/page_app_bar.dart';
 
 /// Tambah (jika [initial] null) atau edit pengeluaran wajib.
 class RecurringExpenseFormPage extends StatefulWidget {
@@ -104,28 +107,15 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
 
   Future<void> _delete() async {
     final e = widget.initial!;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Hapus ${e.name}?'),
-        content: const Text(
+    final ok = await confirmDelete(
+      context,
+      title: 'Hapus ${e.name}?',
+      message:
           'Riwayat status lunasnya ikut terhapus. Transaksi pembayaran yang '
           'sudah tercatat tetap ada.\n\nKalau hanya berhenti sementara, '
           'matikan saja "Aktif".',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     final state = context.read<RecurringExpenseState>();
     final navigator = Navigator.of(context);
     await state.delete(e.id);
@@ -150,9 +140,6 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
     // Pola form: halaman berlatar kartu; field & sel berlatar abu lembut.
     final pageColor = theme.cardTheme.color;
     final fieldColor = scheme.surfaceContainerLow;
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-    );
 
     OutlineInputBorder noBorder() => OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
@@ -171,31 +158,9 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
 
     return Scaffold(
       backgroundColor: pageColor,
-      appBar: AppBar(
-        backgroundColor: pageColor,
-        centerTitle: true,
-        titleTextStyle: text.titleMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          color: scheme.onSurface,
-        ),
-        leadingWidth: 64,
-        leading: Center(
-          child: IconButton(
-            constraints: BoxConstraints.tight(const Size.square(44)),
-            tooltip: 'Kembali',
-            style: IconButton.styleFrom(
-              backgroundColor: fieldColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-        ),
-        title: Text(widget.isEdit ? 'Edit tagihan' : 'Tambah tagihan'),
-        // Penyeimbang tombol kembali agar judul benar-benar di tengah.
-        actions: const [SizedBox(width: 64)],
+      appBar: PageAppBar(
+        title: widget.isEdit ? 'Edit tagihan' : 'Tambah tagihan',
+        isForm: true,
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -210,7 +175,9 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       foregroundColor: colors.dangerText,
                       side: BorderSide(color: colors.dangerBorder),
-                      shape: buttonShape,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                     ),
                     onPressed: _saving ? null : _delete,
                     icon: const Icon(Icons.delete_outline),
@@ -220,26 +187,10 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
                 const SizedBox(width: 12),
               ],
               Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    shape: buttonShape,
-                  ),
-                  onPressed: _saving ? null : _save,
-                  child: _saving
-                      ? const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            SizedBox(width: 12),
-                            Text('Menyimpan…'),
-                          ],
-                        )
-                      : Text(widget.isEdit ? 'Simpan' : 'Simpan tagihan'),
+                child: SaveButton(
+                  label: widget.isEdit ? 'Simpan' : 'Simpan tagihan',
+                  saving: _saving,
+                  onPressed: _save,
                 ),
               ),
             ],
@@ -267,11 +218,7 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
                   'Rp',
                   style: text.titleLarge?.copyWith(fontSize: 20),
                 ),
-                validator: (v) {
-                  final value = parseAmount(v ?? '');
-                  if (value == null || value <= 0) return 'Masukkan angka > 0';
-                  return null;
-                },
+                validator: validateAmount,
               ),
               const SizedBox(height: 24),
               if (!widget.isEdit) ...[
@@ -314,37 +261,11 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
               ),
               const SizedBox(height: 20),
               const FieldLabel('Jatuh tempo'),
-              Material(
+              PickerField(
+                value: 'Tanggal $_dueDay setiap bulan',
                 color: fieldColor,
-                borderRadius: BorderRadius.circular(16),
-                child: InkWell(
-                  onTap: _pickDueDay,
-                  borderRadius: BorderRadius.circular(16),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.event_outlined,
-                          size: 22,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Tanggal $_dueDay setiap bulan',
-                            overflow: TextOverflow.ellipsis,
-                            style: fieldStyle,
-                          ),
-                        ),
-                        Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
-                      ],
-                    ),
-                  ),
-                ),
+                showArrow: true,
+                onTap: _pickDueDay,
               ),
               const SizedBox(height: 6),
               Text(

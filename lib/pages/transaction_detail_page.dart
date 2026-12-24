@@ -6,11 +6,11 @@ import '../state/budget_state.dart';
 import '../state/category_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
-import '../utils/category_colors.dart';
-import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/icon_box.dart';
+import '../widgets/page_app_bar.dart';
 import 'transaction_form_page.dart';
-import 'transaction_list_page.dart' show confirmDeleteTransaction;
 
 /// Detail satu transaksi.
 ///
@@ -30,31 +30,12 @@ class TransactionDetailPage extends StatelessWidget {
           (s) => s.findById(transaction.id),
         ) ??
         transaction;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final colors = KasKuColors.of(context);
     final hasNote = t.note?.isNotEmpty ?? false;
     final synced = t.syncStatus == SyncStatus.synced;
 
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        titleTextStyle: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          color: scheme.onSurface,
-        ),
-        leadingWidth: 64,
-        leading: Center(
-          child: _SquareButton(
-            tooltip: 'Kembali',
-            icon: Icons.arrow_back,
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-        ),
-        title: const Text('Detail transaksi'),
-        // Penyeimbang tombol kembali agar judul benar-benar di tengah.
-        actions: const [SizedBox(width: 64)],
-      ),
+      appBar: const PageAppBar(title: 'Detail transaksi'),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -183,7 +164,6 @@ class _AmountCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
     final colors = KasKuColors.of(context);
-    final accent = categoryColor(context, category);
     final overBudget =
         !t.isIncome &&
         context.select<BudgetState, bool>((s) => s.isOverBudget(t.categoryId));
@@ -193,14 +173,11 @@ class _AmountCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         child: Column(
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: categoryTint(context, category),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(categoryIcon(category), size: 32, color: accent),
+            CategoryIconBox(
+              category: category,
+              size: 64,
+              iconSize: 32,
+              radius: 20,
             ),
             const SizedBox(height: 12),
             Text(
@@ -286,36 +263,6 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Tombol kembali: kotak 44 px sudut 12 (pola halaman yang di-push).
-class _SquareButton extends StatelessWidget {
-  const _SquareButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return IconButton(
-      tooltip: tooltip,
-      constraints: BoxConstraints.tight(const Size.square(44)),
-      style: IconButton.styleFrom(
-        backgroundColor: theme.cardTheme.color,
-        foregroundColor: theme.colorScheme.onSurface,
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      icon: Icon(icon),
-      onPressed: onPressed,
-    );
-  }
-}
-
 class _InfoRow extends StatelessWidget {
   const _InfoRow({
     required this.icon,
@@ -346,18 +293,10 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: iconBackground ?? scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              icon,
-              size: 20,
-              color: iconColor ?? scheme.onSurfaceVariant,
-            ),
+          IconBox(
+            icon: icon,
+            color: iconColor ?? scheme.onSurfaceVariant,
+            background: iconBackground ?? scheme.surfaceContainerLow,
           ),
           const SizedBox(width: 12),
           Expanded(

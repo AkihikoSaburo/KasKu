@@ -3,23 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../state/auth_state.dart';
+import '../utils/validators.dart';
 import '../widgets/auth_field.dart';
+import '../widgets/icon_box.dart';
 import 'register_page.dart';
-
-/// Validasi bersama untuk login & register.
-String? validateEmail(String? value) {
-  final v = value?.trim() ?? '';
-  if (v.isEmpty) return 'Email wajib diisi';
-  final ok = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$').hasMatch(v);
-  return ok ? null : 'Format email tidak valid';
-}
-
-String? validatePassword(String? value) {
-  final v = value ?? '';
-  if (v.isEmpty) return 'Password wajib diisi';
-  if (v.length < 6) return 'Password minimal 6 karakter';
-  return null;
-}
 
 /// UI login: email + password atau akun Google. Logikanya ada di [AuthState].
 class LoginPage extends StatefulWidget {
@@ -296,17 +283,13 @@ class _Brand extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                Icons.account_balance_wallet_outlined,
-                color: scheme.onPrimary,
-              ),
+            IconBox(
+              icon: Icons.account_balance_wallet_outlined,
+              color: scheme.onPrimary,
+              background: scheme.primary,
+              size: 52,
+              iconSize: 24,
+              radius: 16,
             ),
             const SizedBox(height: 10),
             Semantics(

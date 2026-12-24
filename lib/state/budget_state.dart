@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+
 import '../models/budget.dart';
 import '../services/budget_repository.dart';
 import 'transaction_state.dart';

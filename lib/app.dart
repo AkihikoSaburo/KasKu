@@ -16,13 +16,13 @@ import 'services/report_service.dart';
 import 'services/sync_service.dart';
 import 'services/syncable_document_store.dart';
 import 'services/transaction_repository.dart';
-import 'storage/settings_storage.dart';
 import 'state/auth_state.dart';
 import 'state/budget_state.dart';
 import 'state/category_state.dart';
 import 'state/recurring_expense_state.dart';
 import 'state/settings_state.dart';
 import 'state/transaction_state.dart';
+import 'storage/settings_storage.dart';
 import 'theme.dart';
 
 /// Semua Provider aplikasi, diletakkan DI ATAS [MaterialApp].

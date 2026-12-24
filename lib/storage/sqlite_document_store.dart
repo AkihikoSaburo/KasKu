@@ -8,8 +8,8 @@ import 'synced_tables.dart';
 
 /// [SyncableDocumentStore] berbasis SQLite (tabel `pending_docs`).
 ///
-/// Antrean diisi `SqliteBudgetRepository` dan `SqliteRecurringExpenseRepository`
-/// dalam transaksi database yang sama dengan perubahannya.
+/// Antrean diisi repository SQLite (anggaran, tagihan, kategori) dalam transaksi
+/// database yang sama dengan perubahannya.
 class SqliteDocumentStore extends SyncableDocumentStore {
   SqliteDocumentStore(this._database);
 

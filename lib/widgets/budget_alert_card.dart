@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/category.dart';
-import '../pages/home_shell.dart';
 import '../state/budget_state.dart';
 import '../state/category_state.dart';
 import '../theme.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import 'home_tabs.dart';
+import 'icon_box.dart';
 import 'overshoot_bar.dart';
 
 /// Satu kartu peringatan untuk SEMUA kategori yang lewat anggaran.
@@ -173,15 +174,13 @@ class _OverRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: theme.cardTheme.color,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(categoryIcon(item.category),
-                    size: 18, color: categoryColor(context, item.category)),
+              IconBox(
+                icon: categoryIcon(item.category),
+                color: categoryColor(context, item.category),
+                background: theme.cardTheme.color,
+                size: 32,
+                iconSize: 18,
+                radius: 8,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -196,8 +195,7 @@ class _OverRow extends StatelessWidget {
                     ),
                     Text(
                       '${formatRupiah(item.spent)} dari ${formatRupiah(item.limit)}',
-                      // 12px (bukan 10 seperti di Penpot): boleh 2 baris
-                      // daripada terpotong di layar sempit.
+                      // Boleh 2 baris daripada terpotong di layar sempit.
                       maxLines: 2,
                       style: text.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant),

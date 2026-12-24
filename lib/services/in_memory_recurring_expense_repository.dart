@@ -1,7 +1,8 @@
 import '../models/recurring_expense.dart';
 import 'recurring_expense_repository.dart';
 
-/// Implementasi sementara berbasis `List`. Diganti versi SQLite nanti.
+/// Implementasi berbasis `List` (hilang saat app ditutup). Dipakai integration
+/// test; aplikasi memakai `SqliteRecurringExpenseRepository`.
 class InMemoryRecurringExpenseRepository implements RecurringExpenseRepository {
   InMemoryRecurringExpenseRepository({
     List<RecurringExpense>? expenses,

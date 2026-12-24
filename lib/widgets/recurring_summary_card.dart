@@ -8,8 +8,6 @@ import '../utils/format.dart';
 
 /// Kartu "Pengeluaran wajib" di Beranda: berapa tagihan yang sudah lunas,
 /// sisa tagihan, dan chip tagihan terlambat / segera jatuh tempo.
-///
-/// Saldo aman (saldo - tagihan belum dibayar) kini tampil di kartu saldo.
 class RecurringSummaryCard extends StatelessWidget {
   const RecurringSummaryCard({super.key});
 

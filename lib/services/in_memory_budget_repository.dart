@@ -3,7 +3,8 @@ import 'package:uuid/uuid.dart';
 import '../models/budget.dart';
 import 'budget_repository.dart';
 
-/// Implementasi sementara berbasis `List`. Diganti versi SQLite nanti.
+/// Implementasi berbasis `List` (hilang saat app ditutup). Dipakai integration
+/// test; aplikasi memakai `SqliteBudgetRepository`.
 class InMemoryBudgetRepository implements BudgetRepository {
   InMemoryBudgetRepository([List<Budget>? initial]) : _items = [...?initial];
 
