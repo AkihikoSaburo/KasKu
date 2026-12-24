@@ -242,7 +242,9 @@ void main() {
       await startWith([]);
       await transactions.add(tx('a'));
       await passDebounce(tester);
-      await tester.pump(const Duration(seconds: 15)); // putaran 1 timeout
+      // Putaran 1 gagal: kirim draft timeout, lalu ambil data cloud timeout.
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 15));
       expect(cloud.docs, isEmpty);
 
       // Koneksi putus (false) tidak memicu pengiriman.
@@ -285,19 +287,66 @@ void main() {
       stop();
     });
 
-    testWidgets('tetap offline: putaran susulan hanya sekali, tidak berulang',
+    testWidgets('gagal terus: dicoba lagi sendiri, jedanya makin panjang',
         (tester) async {
       cloud.offline = true;
       await startWith([tx('a')]);
-      await passDebounce(tester); // putaran 1 berjalan
-      controller.schedule();
-      await passDebounce(tester); // pemicu di tengah putaran 1
 
-      for (var i = 0; i < 120; i++) {
-        await tester.pump(const Duration(seconds: 1));
+      Future<void> wait(int seconds) async {
+        for (var i = 0; i < seconds; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
       }
-      expect(cloud.upsertCalls, ['a', 'a']);
+
+      // Satu putaran gagal = 30 detik (kirim + ambil data, masing-masing
+      // timeout 15 detik). Jeda sesudahnya 30, 60, 120, 240, lalu tetap 300.
+      await wait(600);
+      expect(cloud.upsertCalls.length, 5);
+      await wait(660);
+      expect(cloud.upsertCalls.length, 7);
       expect(transactions.findById('a')!.syncStatus, SyncStatus.draft);
+
+      // Server bisa dihubungi lagi tanpa pemicu apa pun (tidak ada event
+      // koneksi, tidak ada tombol): tetap terkirim.
+      cloud.offline = false;
+      await wait(331);
+      expect(transactions.findById('a')!.syncStatus, SyncStatus.synced);
+      stop();
+    });
+
+    testWidgets('pasang ulang: transaksi dari cloud muncul lagi',
+        (tester) async {
+      cloud.docs['a'] = tx('a', amount: 10000);
+      cloud.docs['b'] = tx('b', amount: 25000);
+      await startWith([]); // database HP kosong
+      expect(transactions.items, isEmpty);
+
+      await passDebounce(tester);
+      expect(transactions.items.map((t) => t.id), unorderedEquals(['a', 'b']));
+      expect(transactions.totalExpense, 35000);
+      expect(transactions.findById('a')!.syncStatus, SyncStatus.synced);
+      expect(cloud.upsertCalls, isEmpty); // tidak dikirim balik
+
+      // Cukup sekali per login, tidak diunduh lagi di setiap perubahan.
+      await transactions.add(tx('c'));
+      await passDebounce(tester);
+      expect(cloud.fetchCalls, 1);
+      stop();
+    });
+
+    testWidgets('pasang ulang saat jaringan bermasalah: dipulihkan belakangan',
+        (tester) async {
+      cloud.docs['a'] = tx('a');
+      cloud.offline = true;
+      await startWith([]);
+      await passDebounce(tester);
+      await tester.pump(const Duration(seconds: 15)); // ambil data timeout
+      expect(transactions.items, isEmpty);
+
+      cloud.offline = false;
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      expect(transactions.items.single.id, 'a');
       stop();
     });
 

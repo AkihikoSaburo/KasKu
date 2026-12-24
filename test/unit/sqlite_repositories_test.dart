@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kasku/models/budget.dart';
 import 'package:kasku/models/recurring_expense.dart';
 import 'package:kasku/models/transaction_model.dart';
+import 'package:kasku/services/in_memory_transaction_repository.dart';
+import 'package:kasku/services/syncable_transaction_repository.dart';
 import 'package:kasku/storage/kasku_database.dart';
 import 'package:kasku/storage/sqlite_budget_repository.dart';
 import 'package:kasku/storage/sqlite_recurring_expense_repository.dart';
@@ -136,6 +138,41 @@ void main() {
       expect(draft.amount, 99000);
     });
   });
+
+  // Aturan yang sama untuk SQLite (aplikasi) dan in-memory (dipakai test).
+  for (final (name, create) in [
+    ('SQLite', () => SqliteTransactionRepository(() async => db)),
+    ('in-memory', InMemoryTransactionRepository.new),
+  ]) {
+    test('restore $name: data HP yang lebih penting tidak tertimpa', () async {
+      final SyncableTransactionRepository repo = create();
+      TransactionModel at(String id, int hour, double amount, SyncStatus s) =>
+          tx(id, DateTime(2026, 5, 3),
+              amount: amount, syncStatus: s, updatedAt: DateTime(2026, 5, 3, hour));
+      await repo.add(at('draft', 8, 1, SyncStatus.draft));
+      await repo.add(at('usang', 8, 1, SyncStatus.synced));
+      await repo.add(at('sama', 8, 1, SyncStatus.synced));
+      await repo.add(at('hanya-hp', 8, 1, SyncStatus.synced));
+
+      final changed = await repo.restore(() async => [
+            at('draft', 9, 2, SyncStatus.synced),
+            at('usang', 9, 2, SyncStatus.synced),
+            at('sama', 8, 1, SyncStatus.synced),
+            at('baru', 9, 2, SyncStatus.draft),
+          ]);
+
+      expect(changed, 2); // usang + baru
+      final items = {
+        for (final t in await repo.getByMonth(2026, 5)) t.id: t,
+      };
+      expect(items.length, 5);
+      expect(items['draft']!.amount, 1); // editan di HP belum terkirim
+      expect(items['draft']!.syncStatus, SyncStatus.draft);
+      expect(items['usang']!.amount, 2);
+      expect(items['baru']!.syncStatus, SyncStatus.synced);
+      expect(items['hanya-hp'], isNotNull);
+    });
+  }
 
   group('SqliteBudgetRepository', () {
     late SqliteBudgetRepository repo;

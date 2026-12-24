@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +79,22 @@ void main() {
     test('belum masuk: kosong dan tidak membuat file', () async {
       expect(await ids(), isEmpty);
       expect(dir.listSync(), isEmpty);
+    });
+
+    test('akun berganti saat data cloud diunduh: tidak masuk ke akun lain',
+        () async {
+      uid = 'A';
+      final download = Completer<List<TransactionModel>>();
+      final restoring = repo.restore(() => download.future);
+      await pumpEventQueue();
+
+      uid = 'B';
+      download.complete([tx('milik-a')]);
+      expect(await restoring, 1);
+      expect(await ids(), isEmpty);
+
+      uid = 'A';
+      expect(await ids(), ['milik-a']);
     });
 
     test('kasku.db versi lama menjadi milik akun pertama saja', () async {

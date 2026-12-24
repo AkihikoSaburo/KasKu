@@ -83,4 +83,22 @@ class InMemoryTransactionRepository implements SyncableTransactionRepository {
     final i = _items.indexWhere((e) => e.id == id && e.updatedAt == updatedAt);
     if (i != -1) _items[i] = _items[i].copyWith(syncStatus: SyncStatus.synced);
   }
+
+  @override
+  Future<int> restore(Future<List<TransactionModel>> Function() fetch) async {
+    var changed = 0;
+    for (final t in await fetch()) {
+      final synced = t.copyWith(syncStatus: SyncStatus.synced);
+      final i = _items.indexWhere((e) => e.id == t.id);
+      if (i == -1) {
+        _items.add(synced);
+        changed++;
+      } else if (_items[i].syncStatus == SyncStatus.synced &&
+          t.updatedAt.isAfter(_items[i].updatedAt)) {
+        _items[i] = synced;
+        changed++;
+      }
+    }
+    return changed;
+  }
 }
