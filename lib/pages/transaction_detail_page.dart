@@ -144,7 +144,12 @@ class TransactionDetailPage extends StatelessWidget {
     if (!ok || !context.mounted) return;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    await context.read<TransactionState>().delete(t.id);
+    try {
+      await context.read<TransactionState>().delete(t.id);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+      return;
+    }
     navigator.pop();
     messenger.showSnackBar(const SnackBar(content: Text('Transaksi dihapus')));
   }

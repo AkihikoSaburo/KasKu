@@ -117,8 +117,14 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
     );
     if (!ok || !mounted) return;
     final state = context.read<RecurringExpenseState>();
+    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    await state.delete(e.id);
+    try {
+      await state.delete(e.id);
+    } catch (err) {
+      messenger.showSnackBar(SnackBar(content: Text('Gagal menghapus: $err')));
+      return;
+    }
     navigator.pop();
   }
 

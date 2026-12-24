@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasku/models/recurring_expense.dart';
 import 'package:kasku/models/transaction_model.dart';
@@ -9,6 +11,15 @@ import '../helpers/fake_transaction_repository.dart';
 
 /// Biarkan Future yang tidak di-await (mis. loadMonth dari listener) selesai.
 Future<void> flush() => Future<void>.delayed(Duration.zero);
+
+/// Permintaan bulan April ditahan sampai test menyelesaikannya.
+class _SlowAprilRepository extends FakeRecurringExpenseRepository {
+  final april = Completer<List<RecurringPayment>>();
+
+  @override
+  Future<List<RecurringPayment>> getPaymentsByMonth(int year, int month) =>
+      month == 4 ? april.future : super.getPaymentsByMonth(year, month);
+}
 
 void main() {
   late FakeTransactionRepository txRepo;
@@ -115,5 +126,22 @@ void main() {
     expect(e.toMap()['active'], 0);
     expect(RecurringExpense.fromMap(e.toMap()), e);
     expect(RecurringExpense.fromJson(e.toJson()), e);
+  });
+
+  test('bulan lama yang gagal belakangan tidak mengosongkan bulan aktif',
+      () async {
+    final repo = _SlowAprilRepository();
+    final slow = RecurringExpenseState(repo);
+    addTearDown(slow.dispose);
+
+    final april = slow.loadMonth(2026, 4);
+    await slow.loadMonth(2026, 5);
+    expect(slow.expenses, hasLength(4));
+
+    repo.april.completeError(Exception('gagal'));
+    await april;
+
+    expect(slow.expenses, hasLength(4));
+    expect(slow.error, isNull);
   });
 }

@@ -103,19 +103,20 @@ class RecurringExpenseState extends ChangeNotifier {
     _year = year;
     _month = month;
     final account = _accountVersion;
+    // Sudah pindah bulan atau akun: hasil (atau error) ini tidak dipakai lagi.
+    bool isStale() =>
+        year != _year || month != _month || account != _accountVersion;
     _isLoading = true;
     _error = null;
     notifyListeners();
     try {
       final expenses = await _repo.getAll();
       final payments = await _repo.getPaymentsByMonth(year, month);
-      // Sudah pindah bulan atau akun: hasil ini tidak dipakai lagi.
-      if (year != _year || month != _month || account != _accountVersion) {
-        return;
-      }
+      if (isStale()) return;
       _expenses = expenses;
       _paid = {for (final p in payments) p.recurringId: p.transactionId};
     } catch (e) {
+      if (isStale()) return;
       _expenses = [];
       _paid = {};
       _error = 'Gagal memuat pengeluaran wajib: $e';
