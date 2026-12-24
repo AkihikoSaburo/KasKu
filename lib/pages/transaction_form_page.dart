@@ -6,10 +6,12 @@ import '../models/exchange_rate.dart';
 import '../models/transaction_model.dart';
 import '../services/exchange_rate_service.dart';
 import '../state/budget_state.dart';
+import '../state/category_state.dart';
 import '../state/settings_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
+import '../widgets/category_picker.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/status_views.dart';
 
@@ -57,7 +59,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     _currency = t?.currency ?? context.read<SettingsState>().defaultCurrency;
     _date = t?.date ?? DateTime.now();
     _amountCtrl = TextEditingController(
-      text: t == null ? '' : _formatInitialAmount(t.amount),
+      text: t == null ? '' : formatAmountInput(t.amount),
     );
     _noteCtrl = TextEditingController(text: t?.note ?? '');
     if (_currency != 'IDR') _rateFuture = _startRateRequest();
@@ -68,11 +70,6 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     _amountCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
-  }
-
-  String _formatInitialAmount(double amount) {
-    if (amount == amount.roundToDouble()) return amount.toStringAsFixed(0);
-    return amount.toStringAsFixed(2);
   }
 
   Future<ExchangeRate> _startRateRequest() {
@@ -94,6 +91,11 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
   void _onCurrencyChanged(String? value) {
     if (value == null || value == _currency) return;
     setState(() => _currency = value);
+    // Pindah ke mata uang tanpa desimal (IDR/JPY): "12,50" menjadi "12".
+    final amount = parseAmount(_amountCtrl.text);
+    if (amount != null && !currencyHasDecimals(value)) {
+      _amountCtrl.text = formatAmountInput(amount.truncateToDouble());
+    }
     if (value == 'IDR') {
       setState(() => _rateFuture = null);
     } else {
@@ -105,7 +107,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     final type = selection.first;
     setState(() {
       _type = type;
-      if (Category.byId(_categoryId).type != type) {
+      if (context.read<CategoryState>().byId(_categoryId).type != type) {
         _categoryId = Category.ofType(type).first.id;
       }
     });
@@ -179,6 +181,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
     final txState = context.read<TransactionState>();
     final budgetState = context.read<BudgetState>();
+    final categories = context.read<CategoryState>();
     final navigator = Navigator.of(context);
     final errorColor = Theme.of(context).colorScheme.error;
     setState(() => _saving = true);
@@ -202,7 +205,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     if (model.isExpense &&
         sameMonth &&
         budgetState.isOverBudget(model.categoryId)) {
-      final name = Category.byId(model.categoryId).name;
+      final name = categories.byId(model.categoryId).name;
       final spent = budgetState.spentFor(model.categoryId);
       final limit = budgetState.budgetFor(model.categoryId)!.limit;
       messenger.showSnackBar(
@@ -291,110 +294,112 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
+        // Bukan ListView: ListView membuang field yang tergulir jauh, dan
+        // field yang dibuang tidak ikut divalidasi saat menyimpan.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
-            _TypeToggle(value: _type, onChanged: (t) => _onTypeChanged({t})),
-            const SizedBox(height: 24),
-            Text(
-              'Nominal',
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 4),
-            CenteredAmountField(
-              controller: _amountCtrl,
-              leading: _CurrencyChip(
-                value: _currency,
-                onChanged: _onCurrencyChanged,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _TypeToggle(value: _type, onChanged: (t) => _onTypeChanged({t})),
+              const SizedBox(height: 24),
+              Text(
+                'Nominal',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              const SizedBox(height: 4),
+              CenteredAmountField(
+                controller: _amountCtrl,
+                leading: _CurrencyChip(
+                  value: _currency,
+                  onChanged: _onCurrencyChanged,
+                ),
+                allowDecimal: currencyHasDecimals(_currency),
+                onChanged: (_) => setState(() {}), // perbarui preview
+                validator: (v) {
+                  final value = parseAmount(v ?? '');
+                  if (value == null) return 'Masukkan nominal';
+                  if (value <= 0) return 'Nominal harus > 0';
+                  return null;
+                },
               ),
-              onChanged: (_) => setState(() {}), // perbarui preview
-              validator: (v) {
-                final value = parseAmount(v ?? '');
-                if (value == null) return 'Masukkan nominal';
-                if (value <= 0) return 'Nominal harus > 0';
-                return null;
-              },
-            ),
-            if (_currency != 'IDR') ...[
-              const SizedBox(height: 12),
-              Center(child: _buildConversion()),
-            ],
-            const SizedBox(height: 24),
-            FieldLabel('Kategori'),
-            CategoryGrid(
-              categories: Category.ofType(_type),
-              selectedId: _categoryId,
-              cellColor: fieldColor,
-              onSelected: (id) => setState(() => _categoryId = id),
-            ),
-            const SizedBox(height: 20),
-            FieldLabel('Tanggal'),
-            Material(
-              color: fieldColor,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: _pickDate,
+              if (_currency != 'IDR') ...[
+                const SizedBox(height: 12),
+                Center(child: _buildConversion()),
+              ],
+              const SizedBox(height: 24),
+              CategoryPicker(
+                type: _type,
+                selectedId: _categoryId,
+                cellColor: fieldColor,
+                onSelected: (id) => setState(() => _categoryId = id),
+              ),
+              const SizedBox(height: 20),
+              FieldLabel('Tanggal'),
+              Material(
+                color: fieldColor,
                 borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.event_outlined,
-                        size: 22,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          formatLongDate(_date),
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
+                child: InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.event_outlined,
+                          size: 22,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            formatLongDate(_date),
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            FieldLabel('Catatan (opsional)'),
-            TextFormField(
-              controller: _noteCtrl,
-              minLines: 1,
-              maxLines: 2,
-              maxLength: 120,
-              textInputAction: TextInputAction.done,
-              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-              decoration: InputDecoration(
-                hintText: 'Mis. makan siang di kantin',
-                prefixIcon: Icon(
-                  Icons.edit_outlined,
-                  size: 22,
-                  color: scheme.onSurfaceVariant,
-                ),
-                fillColor: fieldColor,
-                counterText: '',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
+              const SizedBox(height: 20),
+              FieldLabel('Catatan (opsional)'),
+              TextFormField(
+                controller: _noteCtrl,
+                minLines: 1,
+                maxLines: 2,
+                maxLength: 120,
+                textInputAction: TextInputAction.done,
+                style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                decoration: InputDecoration(
+                  hintText: 'Mis. makan siang di kantin',
+                  prefixIcon: Icon(
+                    Icons.edit_outlined,
+                    size: 22,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  fillColor: fieldColor,
+                  counterText: '',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

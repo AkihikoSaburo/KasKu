@@ -3,6 +3,7 @@ rules_version = '2';
 // Struktur data:
 //   users/{uid}                    token FCM perangkat
 //   users/{uid}/transactions/{id}  TransactionModel.toJson()
+//   users/{uid}/categories/{id}                           Category.toJson()
 //   users/{uid}/budgets/{tahun-bulan-kategori}            Budget.toJson()
 //   users/{uid}/recurring_expenses/{id}                   RecurringExpense.toJson()
 //   users/{uid}/recurring_payments/{idTagihan_tahun-bulan} RecurringPayment.toJson()
@@ -54,6 +55,20 @@ service cloud.firestore {
             || (data.note is string && data.note.size() <= 2000))
         && data.syncStatus in ['draft', 'synced']
         && isIsoDate(data.updatedAt);
+    }
+
+    // Hanya kategori buatan pengguna; kategori bawaan ada di aplikasi.
+    function isValidCategory(id, data) {
+      let fields = ['id', 'name', 'type', 'iconCodePoint', 'colorIndex', 'archived'];
+      return data.keys().hasOnly(fields)
+        && data.keys().hasAll(fields)
+        && data.id == id
+        && id.size() <= 50
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 50
+        && data.type in ['income', 'expense']
+        && data.iconCodePoint is int && data.iconCodePoint > 0
+        && data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 100
+        && data.archived is bool;
     }
 
     function isValidMonth(data) {
@@ -108,6 +123,12 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
                               && isValidTransaction(transactionId, request.resource.data);
+      }
+
+      match /categories/{categoryId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && isValidCategory(categoryId, request.resource.data);
       }
 
       match /budgets/{budgetId} {

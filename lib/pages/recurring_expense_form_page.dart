@@ -5,11 +5,13 @@ import 'package:uuid/uuid.dart';
 import '../models/category.dart';
 import '../models/recurring_expense.dart';
 import '../models/transaction_model.dart';
+import '../state/category_state.dart';
 import '../state/recurring_expense_state.dart';
 import '../theme.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../widgets/category_picker.dart';
 import '../widgets/form_fields.dart';
 
 /// Tambah (jika [initial] null) atau edit pengeluaran wajib.
@@ -41,7 +43,7 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
     final e = widget.initial;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _amountCtrl = TextEditingController(
-      text: e == null ? '' : e.amount.toStringAsFixed(0),
+      text: e == null ? '' : formatAmountInput(e.amount),
     );
     _noteCtrl = TextEditingController(text: e?.note ?? '');
     _categoryId = e?.categoryId ?? 'kos';
@@ -144,6 +146,7 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
     final colors = KasKuColors.of(context);
+    final categories = context.watch<CategoryState>();
     // Pola form: halaman berlatar kartu; field & sel berlatar abu lembut.
     final pageColor = theme.cardTheme.color;
     final fieldColor = scheme.surfaceContainerLow;
@@ -245,141 +248,145 @@ class _RecurringExpenseFormPageState extends State<RecurringExpenseFormPage> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
+        // Bukan ListView: ListView membuang field yang tergulir jauh, dan
+        // field yang dibuang tidak ikut divalidasi saat menyimpan.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
-            Text(
-              'Nominal per bulan',
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 4),
-            CenteredAmountField(
-              controller: _amountCtrl,
-              leading: Text(
-                'Rp',
-                style: text.titleLarge?.copyWith(fontSize: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Nominal per bulan',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
-              validator: (v) {
-                final value = parseAmount(v ?? '');
-                if (value == null || value <= 0) return 'Masukkan angka > 0';
-                return null;
-              },
-            ),
-            const SizedBox(height: 24),
-            if (!widget.isEdit) ...[
-              const FieldLabel('Pilih cepat'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final t in RecurringExpense.templates)
-                    _TemplateChip(
-                      label: t.name,
-                      category: Category.byId(t.categoryId),
-                      selected: _nameCtrl.text == t.name,
-                      background: fieldColor,
-                      onTap: () => _applyTemplate(t),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 20),
-            ],
-            const FieldLabel('Nama tagihan'),
-            TextFormField(
-              controller: _nameCtrl,
-              textInputAction: TextInputAction.next,
-              style: fieldStyle,
-              decoration: fieldDecoration(
-                'Mis. Bayar kos',
-                Icons.receipt_long_outlined,
-              ),
-              onChanged: (_) => setState(() {}), // sorot chip pilih cepat
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
-            ),
-            const SizedBox(height: 20),
-            const FieldLabel('Kategori'),
-            CategoryGrid(
-              categories: Category.ofType(TransactionType.expense),
-              selectedId: _categoryId,
-              cellColor: fieldColor,
-              onSelected: (id) => setState(() => _categoryId = id),
-            ),
-            const SizedBox(height: 20),
-            const FieldLabel('Jatuh tempo'),
-            Material(
-              color: fieldColor,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: _pickDueDay,
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.event_outlined,
-                        size: 22,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Tanggal $_dueDay setiap bulan',
-                          overflow: TextOverflow.ellipsis,
-                          style: fieldStyle,
-                        ),
-                      ),
-                      Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
-                    ],
-                  ),
+              const SizedBox(height: 4),
+              CenteredAmountField(
+                controller: _amountCtrl,
+                leading: Text(
+                  'Rp',
+                  style: text.titleLarge?.copyWith(fontSize: 20),
                 ),
+                validator: (v) {
+                  final value = parseAmount(v ?? '');
+                  if (value == null || value <= 0) return 'Masukkan angka > 0';
+                  return null;
+                },
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tanggal dibatasi 1–28 supaya ada di setiap bulan.',
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 20),
-            const FieldLabel('Catatan (opsional)'),
-            TextFormField(
-              controller: _noteCtrl,
-              minLines: 1,
-              maxLines: 2,
-              maxLength: 120,
-              textInputAction: TextInputAction.done,
-              style: fieldStyle,
-              decoration: fieldDecoration(
-                'Mis. transfer ke Ibu kos',
-                Icons.edit_outlined,
+              const SizedBox(height: 24),
+              if (!widget.isEdit) ...[
+                const FieldLabel('Pilih cepat'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final t in RecurringExpense.templates)
+                      _TemplateChip(
+                        label: t.name,
+                        category: categories.byId(t.categoryId),
+                        selected: _nameCtrl.text == t.name,
+                        background: fieldColor,
+                        onTap: () => _applyTemplate(t),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+              ],
+              const FieldLabel('Nama tagihan'),
+              TextFormField(
+                controller: _nameCtrl,
+                textInputAction: TextInputAction.next,
+                style: fieldStyle,
+                decoration: fieldDecoration(
+                  'Mis. Bayar kos',
+                  Icons.receipt_long_outlined,
+                ),
+                onChanged: (_) => setState(() {}), // sorot chip pilih cepat
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
               ),
-            ),
-            if (widget.isEdit) ...[
               const SizedBox(height: 20),
+              CategoryPicker(
+                type: TransactionType.expense,
+                selectedId: _categoryId,
+                cellColor: fieldColor,
+                onSelected: (id) => setState(() => _categoryId = id),
+              ),
+              const SizedBox(height: 20),
+              const FieldLabel('Jatuh tempo'),
               Material(
                 color: fieldColor,
                 borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  title: Text('Aktif', style: text.titleSmall),
-                  subtitle: Text(
-                    'Matikan jika tagihan ini sedang tidak berlaku',
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                child: InkWell(
+                  onTap: _pickDueDay,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.event_outlined,
+                          size: 22,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Tanggal $_dueDay setiap bulan',
+                            overflow: TextOverflow.ellipsis,
+                            style: fieldStyle,
+                          ),
+                        ),
+                        Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
+                      ],
                     ),
                   ),
-                  value: _active,
-                  onChanged: (v) => setState(() => _active = v),
                 ),
               ),
+              const SizedBox(height: 6),
+              Text(
+                'Tanggal dibatasi 1–28 supaya ada di setiap bulan.',
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 20),
+              const FieldLabel('Catatan (opsional)'),
+              TextFormField(
+                controller: _noteCtrl,
+                minLines: 1,
+                maxLines: 2,
+                maxLength: 120,
+                textInputAction: TextInputAction.done,
+                style: fieldStyle,
+                decoration: fieldDecoration(
+                  'Mis. transfer ke Ibu kos',
+                  Icons.edit_outlined,
+                ),
+              ),
+              if (widget.isEdit) ...[
+                const SizedBox(height: 20),
+                Material(
+                  color: fieldColor,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: Text('Aktif', style: text.titleSmall),
+                    subtitle: Text(
+                      'Matikan jika tagihan ini sedang tidak berlaku',
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    value: _active,
+                    onChanged: (v) => setState(() => _active = v),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

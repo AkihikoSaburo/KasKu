@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../models/category.dart';
 import '../models/transaction_model.dart';
 import '../state/budget_state.dart';
+import '../state/category_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
+import '../utils/amount_input_formatter.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
@@ -27,7 +29,13 @@ class BudgetPage extends StatelessWidget {
     final over = <Category>[];
     final onTrack = <Category>[];
     final unset = <Category>[];
-    for (final c in Category.ofType(TransactionType.expense)) {
+    // Kategori yang sudah dihapus tetap tampil selama masih punya anggaran di
+    // bulan ini, karena ikut dihitung di ringkasan total.
+    final categories = context.watch<CategoryState>().ofType(
+          TransactionType.expense,
+          keep: (id) => budgets.budgetFor(id) != null,
+        );
+    for (final c in categories) {
       if (budgets.budgetFor(c.id) == null) {
         unset.add(c);
       } else if (budgets.isOverBudget(c.id)) {
@@ -518,7 +526,7 @@ class _BudgetDialog extends StatefulWidget {
 class _BudgetDialogState extends State<_BudgetDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _ctrl = TextEditingController(
-    text: widget.current?.toStringAsFixed(0) ?? '',
+    text: widget.current == null ? '' : formatAmountInput(widget.current!),
   );
 
   @override
@@ -546,6 +554,7 @@ class _BudgetDialogState extends State<_BudgetDialog> {
           controller: _ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
+          inputFormatters: const [AmountInputFormatter()],
           decoration: const InputDecoration(
             labelText: 'Batas per bulan',
             prefixText: 'Rp ',

@@ -48,16 +48,34 @@ Widget _wrap(Widget home) => buildApp(
 /// → keyboard muncul. Setelah keyboard muncul, pastikan tidak ada overflow.
 ///
 /// Keyboard ditutup lagi sebelum field berikutnya, karena ListView membuang
-/// field yang keluar layar saat ruang layar mengecil.
+/// field yang keluar layar saat ruang layar mengecil. Karena itu juga field
+/// dikenali dari controller-nya, bukan dari urutannya: urutan berubah saat ada
+/// yang dibuang, dan field di bawah baru dibuat setelah digulir.
 Future<void> _tapEveryField(WidgetTester tester, _Screen s) async {
-  final count = find.byType(EditableText).evaluate().length;
-  expect(count, greaterThan(0), reason: 'tidak ada field di layar ini');
-
-  for (var i = 0; i < count; i++) {
+  final seen = <TextEditingController>{};
+  while (true) {
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
 
-    final field = find.byType(EditableText).at(i);
+    final next = tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .map((field) => field.controller)
+        .where((controller) => !seen.contains(controller))
+        .firstOrNull;
+    if (next == null) {
+      // Belum tentu habis: field di bawah baru dibuat setelah digulir.
+      final page = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      if (page.pixels >= page.maxScrollExtent) break;
+      page.jumpTo((page.pixels + 200).clamp(0, page.maxScrollExtent));
+      continue;
+    }
+    seen.add(next);
+
+    final field = find.byWidgetPredicate(
+      (w) => w is EditableText && w.controller == next,
+    );
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();
     await tester.tap(field, warnIfMissed: false);
@@ -66,9 +84,10 @@ Future<void> _tapEveryField(WidgetTester tester, _Screen s) async {
     expect(
       tester.takeException(),
       isNull,
-      reason: 'overflow saat keyboard muncul di field ke-$i',
+      reason: 'overflow saat keyboard muncul di field ke-${seen.length}',
     );
   }
+  expect(seen, isNotEmpty, reason: 'tidak ada field di layar ini');
 }
 
 void main() {

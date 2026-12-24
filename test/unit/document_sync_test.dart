@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasku/models/budget.dart';
+import 'package:kasku/models/category.dart';
 import 'package:kasku/models/recurring_expense.dart';
 import 'package:kasku/models/transaction_model.dart';
 import 'package:kasku/services/in_memory_transaction_repository.dart';
@@ -12,6 +13,7 @@ import 'package:kasku/state/recurring_expense_state.dart';
 import 'package:kasku/state/transaction_state.dart';
 import 'package:kasku/storage/kasku_database.dart';
 import 'package:kasku/storage/sqlite_budget_repository.dart';
+import 'package:kasku/storage/sqlite_category_repository.dart';
 import 'package:kasku/storage/sqlite_document_store.dart';
 import 'package:kasku/storage/sqlite_recurring_expense_repository.dart';
 import 'package:path/path.dart' as p;
@@ -19,7 +21,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../helpers/fake_cloud_transaction_service.dart';
 
-/// Anggaran dan tagihan ikut akun: antrean SQLite → cloud → HP lain.
+/// Anggaran, tagihan, dan kategori ikut akun: antrean SQLite → cloud → HP lain.
 void main() {
   sqfliteFfiInit();
 
@@ -35,6 +37,12 @@ void main() {
     year: 2026,
     month: 5,
     transactionId: 'tx-kos',
+  );
+  const kopi = Category(
+    id: 'kopi',
+    name: 'Kopi',
+    type: TransactionType.expense,
+    iconCodePoint: 1,
   );
   Budget makan(double limit, {String id = 'b1'}) => Budget(
         id: id,
@@ -155,7 +163,7 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('kasku_v1_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = p.join(dir.path, 'v1.db');
-    // Bentuk versi 1 = versi sekarang tanpa tabel antrean.
+    // Bentuk versi 1 = versi sekarang tanpa tabel antrean dan kategori.
     final v1 = await KasKuDatabase.open(
       factory: databaseFactoryFfiNoIsolate,
       path: path,
@@ -165,6 +173,7 @@ void main() {
     await old.recurring.upsert(kos);
     await old.recurring.savePayment(lunas);
     await v1.execute('DROP TABLE pending_docs');
+    await v1.execute('DROP TABLE categories');
     await v1.setVersion(1);
     await v1.close();
 
@@ -176,6 +185,46 @@ void main() {
     expect(await hp.recurring.getAll(), [kos]);
     expect((await hp.service.pushDocuments()).sent, 3);
     await db.close();
+  });
+
+  test('database versi 2: antrean tetap ada, kategori bisa dibuat', () async {
+    final dir = Directory.systemTemp.createTempSync('kasku_v2_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = p.join(dir.path, 'v2.db');
+    final v2 = await KasKuDatabase.open(
+      factory: databaseFactoryFfiNoIsolate,
+      path: path,
+    );
+    await _Phone(v2, cloud).budgets.upsert(makan(500000));
+    await v2.execute('DROP TABLE categories');
+    await v2.setVersion(2);
+    await v2.close();
+
+    final db = await KasKuDatabase.open(
+      factory: databaseFactoryFfiNoIsolate,
+      path: path,
+    );
+    final hp = _Phone(db, cloud);
+    await hp.categories.upsert(kopi);
+    expect((await hp.service.pushDocuments()).sent, 2);
+    expect(await hp.categories.getAll(), [kopi]);
+    await db.close();
+  });
+
+  test('kategori buatan sendiri ikut akun, termasuk yang sudah dihapus',
+      () async {
+    final lama = await phone();
+    await lama.categories.upsert(kopi);
+    await lama.service.pushDocuments();
+
+    final baru = await phone();
+    expect(await baru.service.restoreDocuments(), 1);
+    expect(await baru.categories.getAll(), [kopi]);
+
+    await lama.categories.upsert(kopi.copyWith(archived: true));
+    await lama.service.pushDocuments();
+    expect(await baru.service.restoreDocuments(), 1);
+    expect((await baru.categories.getAll()).single.archived, isTrue);
   });
 
   test('SyncController: perubahan terkirim sendiri, data pulih tampil di layar',
@@ -236,6 +285,8 @@ class _Phone {
         SqliteBudgetRepository(() async => db, onChanged: store.notifyChanged);
     recurring = SqliteRecurringExpenseRepository(() async => db,
         onChanged: store.notifyChanged);
+    categories = SqliteCategoryRepository(() async => db,
+        onChanged: store.notifyChanged);
     transactions = SyncingTransactionRepository(InMemoryTransactionRepository());
     service = SyncService(
       repository: transactions,
@@ -245,6 +296,7 @@ class _Phone {
   }
 
   late final SqliteBudgetRepository budgets;
+  late final SqliteCategoryRepository categories;
   late final SqliteRecurringExpenseRepository recurring;
   late final SyncingTransactionRepository transactions;
   late final SyncService service;

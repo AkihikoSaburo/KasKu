@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../models/category.dart';
 import '../models/transaction_model.dart';
 import '../state/budget_state.dart';
+import '../state/category_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
 import '../utils/category_colors.dart';
@@ -178,7 +178,7 @@ class _AmountCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = transaction;
-    final category = Category.byId(t.categoryId);
+    final category = context.watch<CategoryState>().byId(t.categoryId);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = theme.textTheme;

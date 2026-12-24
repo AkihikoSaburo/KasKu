@@ -64,12 +64,25 @@ void main() {
     expect(Budget.fromJson(b.toJson()), b);
   });
 
+  test('Category fromMap(toMap()) dan fromJson(toJson())', () {
+    const c = Category(
+      id: 'c',
+      name: 'Kopi',
+      type: TransactionType.expense,
+      iconCodePoint: 1,
+      colorIndex: 3,
+      archived: true,
+    );
+    expect(c.toMap()['archived'], 1); // SQLite tidak punya bool
+    expect(Category.fromMap(c.toMap()), c);
+    expect(Category.fromJson(c.toJson()), c);
+  });
+
   test('Kategori default lengkap', () {
     expect(Category.ofType(TransactionType.expense).map((c) => c.name),
-        ['Makan', 'Transport', 'Kos', 'Kuliah', 'Hiburan', 'Lainnya']);
+        ['Makan', 'Transport', 'Kos', 'Kuliah', 'Hiburan']);
     expect(Category.ofType(TransactionType.income).map((c) => c.name),
         ['Kiriman', 'Beasiswa', 'Gaji']);
-    expect(Category.byId('tidak-ada').id, 'lainnya');
   });
 
   test('parseAmount memahami format Indonesia', () {
