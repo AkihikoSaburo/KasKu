@@ -9,13 +9,16 @@ import 'syncable_transaction_repository.dart';
 
 /// Hasil satu putaran sinkronisasi.
 class SyncResult {
-  const SyncResult({this.sent = 0, this.failed = 0});
+  const SyncResult({this.sent = 0, this.failed = 0, this.queued = false});
 
   /// Jumlah draft yang sudah diterima server dan ditandai synced.
   final int sent;
 
   /// Jumlah draft yang gagal dikirim (tetap draft, dicoba lagi nanti).
   final int failed;
+
+  /// Putaran lain masih berjalan, jadi permintaan ini dijalankan setelahnya.
+  final bool queued;
 }
 
 /// Mengirim transaksi berstatus draft (SQLite) ke cloud (Firestore).
@@ -39,6 +42,9 @@ class SyncService {
   final Duration timeout;
 
   bool _running = false;
+
+  /// `true` selama satu putaran [syncDrafts] masih berjalan.
+  bool get isRunning => _running;
 
   /// Kirim semua draft. Kalau putaran sebelumnya masih berjalan, langsung
   /// kembali tanpa mengirim apa pun.
@@ -154,6 +160,9 @@ class SyncController {
   Timer? _timer;
   bool _disposed = false;
 
+  /// Ada pemicu yang datang saat putaran lain masih berjalan.
+  bool _syncAgain = false;
+
   CloudTransactionService get cloud => service.cloud;
 
   void start() {
@@ -173,14 +182,28 @@ class SyncController {
   }
 
   /// Sinkron sekarang (juga dipakai tombol "Sinkronkan sekarang").
+  ///
+  /// Kalau putaran lain masih berjalan (saat offline bisa 15 detik per
+  /// draft), pemicu ini dicatat dan satu putaran lagi dijadwalkan setelahnya.
+  /// Tanpa itu, draft yang dibuat di tengah putaran tertinggal walaupun
+  /// koneksi sudah kembali.
   Future<SyncResult> syncNow() async {
     if (_disposed) return const SyncResult();
+    if (service.isRunning) {
+      _syncAgain = true;
+      return const SyncResult(queued: true);
+    }
     SyncResult result;
     try {
       result = await service.syncDrafts();
     } catch (e) {
       debugPrint('Sinkronisasi gagal: $e');
       return const SyncResult();
+    } finally {
+      if (_syncAgain) {
+        _syncAgain = false;
+        schedule();
+      }
     }
     if (result.sent > 0 && !_disposed) await transactions.loadMonth();
     return result;

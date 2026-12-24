@@ -194,11 +194,17 @@ class _SyncNowButtonState extends State<_SyncNowButton> {
     setState(() => _busy = true);
     final result = await controller.syncNow();
     if (mounted) setState(() => _busy = false);
-    final message = result.failed > 0
-        ? '${result.sent} terkirim, ${result.failed} gagal (dicoba lagi nanti)'
-        : result.sent > 0
-            ? '${result.sent} transaksi terkirim ke cloud'
-            : 'Semua transaksi sudah tersinkron';
+    final String message;
+    if (result.queued) {
+      message = 'Sinkronisasi masih berjalan, sisanya dikirim setelah ini';
+    } else if (result.failed > 0) {
+      message =
+          '${result.sent} terkirim, ${result.failed} gagal (dicoba lagi nanti)';
+    } else if (result.sent > 0) {
+      message = '${result.sent} transaksi terkirim ke cloud';
+    } else {
+      message = 'Semua transaksi sudah tersinkron';
+    }
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
