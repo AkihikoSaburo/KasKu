@@ -18,7 +18,7 @@ class SyncResult {
     this.restoreFailed = false,
   });
 
-  /// Jumlah data (transaksi, anggaran, tagihan) yang sudah diterima server.
+  /// Jumlah data (transaksi dan dokumen lain) yang sudah diterima server.
   final int sent;
 
   /// Jumlah data yang gagal dikirim (dicoba lagi nanti).
@@ -49,7 +49,8 @@ class SyncService {
   final SyncableTransactionRepository repository;
   final CloudTransactionService cloud;
 
-  /// Anggaran dan tagihan; null = hanya transaksi yang disinkronkan.
+  /// Anggaran, tagihan, dan kategori; null = hanya transaksi yang
+  /// disinkronkan.
   final SyncableDocumentStore? documents;
 
   /// Batas tunggu per transaksi. Saat offline, Future `set()` Firestore
@@ -94,7 +95,7 @@ class SyncService {
   Future<int> restore() =>
       repository.restore(() => cloud.fetchAll().timeout(timeout));
 
-  /// Kirim perubahan anggaran dan tagihan, termasuk yang dihapus.
+  /// Kirim perubahan anggaran, tagihan, dan kategori, termasuk yang dihapus.
   Future<({int sent, int failed})> pushDocuments() async {
     final store = documents;
     if (store == null) return (sent: 0, failed: 0);
@@ -107,7 +108,7 @@ class SyncService {
     });
   }
 
-  /// Seperti [restore], untuk anggaran dan tagihan.
+  /// Seperti [restore], untuk anggaran, tagihan, dan kategori.
   Future<int> restoreDocuments() async =>
       await documents?.restore(
           (collection) => cloud.fetchDocuments(collection).timeout(timeout)) ??
@@ -176,7 +177,7 @@ class SyncingTransactionRepository implements SyncableTransactionRepository {
 
 /// Menentukan KAPAN sinkronisasi dijalankan:
 /// 1. saat dimulai (aplikasi dibuka / setelah login),
-/// 2. setelah transaksi, anggaran, atau tagihan berubah,
+/// 2. setelah transaksi, anggaran, tagihan, atau kategori berubah,
 /// 3. saat koneksi internet kembali ([onlineChanges] memancarkan `true`),
 /// 4. otomatis dengan jeda kalau putaran sebelumnya gagal ([retryDelay]).
 ///
@@ -223,7 +224,8 @@ class SyncController {
   bool _restored = false;
   bool _documentsRestored = false;
 
-  /// Anggaran/tagihan baru dipulihkan, jadi layarnya juga perlu dimuat ulang.
+  /// Anggaran/tagihan/kategori baru dipulihkan, jadi layarnya juga perlu
+  /// dimuat ulang.
   bool _reloadAll = false;
 
   CloudTransactionService get cloud => service.cloud;

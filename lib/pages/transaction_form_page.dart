@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/category_picker.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/page_app_bar.dart';
 import '../widgets/status_views.dart';
 
 /// Tambah transaksi (jika [initial] null) atau edit transaksi.
@@ -103,8 +104,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
     }
   }
 
-  void _onTypeChanged(Set<TransactionType> selection) {
-    final type = selection.first;
+  void _onTypeChanged(TransactionType type) {
     setState(() {
       _type = type;
       if (context.read<CategoryState>().byId(_categoryId).type != type) {
@@ -241,54 +241,17 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
 
     return Scaffold(
       backgroundColor: pageColor,
-      appBar: AppBar(
-        backgroundColor: pageColor,
-        centerTitle: true,
-        titleTextStyle: text.titleMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          color: scheme.onSurface,
-        ),
-        leadingWidth: 64,
-        leading: Center(
-          child: IconButton(
-            constraints: BoxConstraints.tight(const Size.square(44)),
-            tooltip: 'Kembali',
-            style: IconButton.styleFrom(
-              backgroundColor: fieldColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-        ),
-        title: Text(widget.isEdit ? 'Edit transaksi' : 'Tambah transaksi'),
+      appBar: PageAppBar(
+        title: widget.isEdit ? 'Edit transaksi' : 'Tambah transaksi',
+        isForm: true,
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(56),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      SizedBox(width: 12),
-                      Text('Menyimpan…'),
-                    ],
-                  )
-                : Text(widget.isEdit ? 'Simpan perubahan' : 'Simpan transaksi'),
+          child: SaveButton(
+            label: widget.isEdit ? 'Simpan perubahan' : 'Simpan transaksi',
+            saving: _saving,
+            onPressed: _save,
           ),
         ),
       ),
@@ -301,7 +264,7 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _TypeToggle(value: _type, onChanged: (t) => _onTypeChanged({t})),
+              _TypeToggle(value: _type, onChanged: _onTypeChanged),
               const SizedBox(height: 24),
               Text(
                 'Nominal',
@@ -336,42 +299,14 @@ class _TransactionFormPageState extends State<TransactionFormPage> {
                 onSelected: (id) => setState(() => _categoryId = id),
               ),
               const SizedBox(height: 20),
-              FieldLabel('Tanggal'),
-              Material(
+              const FieldLabel('Tanggal'),
+              PickerField(
+                value: formatLongDate(_date),
                 color: fieldColor,
-                borderRadius: BorderRadius.circular(16),
-                child: InkWell(
-                  onTap: _pickDate,
-                  borderRadius: BorderRadius.circular(16),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.event_outlined,
-                          size: 22,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            formatLongDate(_date),
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                onTap: _pickDate,
               ),
               const SizedBox(height: 20),
-              FieldLabel('Catatan (opsional)'),
+              const FieldLabel('Catatan (opsional)'),
               TextFormField(
                 controller: _noteCtrl,
                 minLines: 1,

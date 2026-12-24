@@ -34,9 +34,8 @@ class Budget {
         'limit': limit,
       };
 
-  /// Untuk SQLite. Catatan: `limit` adalah kata kunci SQL, jadi di tabel
-  /// sebaiknya kolomnya diberi tanda kutip ("limit") atau di-rename saat
-  /// membuat tabel.
+  /// Untuk SQLite, bentuknya sama dengan JSON. `limit` adalah kata kunci SQL,
+  /// jadi nama kolomnya diberi tanda kutip di `KasKuDatabase`.
   factory Budget.fromMap(Map<String, dynamic> map) => Budget.fromJson(map);
   Map<String, dynamic> toMap() => toJson();
 

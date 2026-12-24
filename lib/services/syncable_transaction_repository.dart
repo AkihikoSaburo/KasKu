@@ -2,7 +2,7 @@ import '../models/transaction_model.dart';
 import 'transaction_repository.dart';
 
 /// [TransactionRepository] yang mencatat status sinkron, untuk sinkronisasi
-/// offline ke Firestore (F3).
+/// offline ke Firestore.
 ///
 /// Transaksi baru dan transaksi yang diedit tersimpan sebagai
 /// [SyncStatus.draft] (`TransactionModel.create` dan

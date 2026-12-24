@@ -11,14 +11,14 @@ import '../state/recurring_expense_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
 import '../utils/category_colors.dart';
-import '../utils/category_icons.dart';
 import '../utils/format.dart';
 import '../widgets/budget_alert_card.dart';
 import '../widgets/donut_chart.dart';
+import '../widgets/home_tabs.dart';
+import '../widgets/icon_box.dart';
 import '../widgets/month_filter.dart';
 import '../widgets/recurring_summary_card.dart';
 import '../widgets/status_views.dart';
-import 'home_shell.dart';
 import 'transaction_form_page.dart';
 
 /// Beranda: ringkasan saldo, pengeluaran wajib, peringatan anggaran,
@@ -43,10 +43,10 @@ class DashboardPage extends StatelessWidget {
           onRefresh: () => context.read<TransactionState>().loadMonth(),
           // Bukan ListView: semua bagian dibangun sekaligus (isinya sedikit),
           // jadi kartu peringatan di bawah lipatan tetap ada di pohon widget.
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            child: const Column(
+          child: const SingleChildScrollView(
+            physics: AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 96),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Header(),
@@ -139,7 +139,7 @@ class _SectionHeader extends StatelessWidget {
   final String title;
   final String action;
 
-  /// Tab tujuan di [HomeShell]; atau pakai [onAction].
+  /// Tab tujuan di [HomeTabs]; atau pakai [onAction].
   final int? tab;
   final VoidCallback? onAction;
 
@@ -688,15 +688,7 @@ class _CategoryRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: categoryTint(context, data.category),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(categoryIcon(data.category), size: 20, color: accent),
-          ),
+          CategoryIconBox(category: data.category),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -861,18 +853,10 @@ class _ReportCardState extends State<_ReportCard> {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.send_outlined,
-                      size: 20,
-                      color: scheme.onPrimaryContainer,
-                    ),
+                  IconBox(
+                    icon: Icons.send_outlined,
+                    color: scheme.onPrimaryContainer,
+                    background: scheme.primaryContainer,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 class AppTheme {
   AppTheme._();
 
-  /// Seed fallback: indigo desain v2.
+  /// Seed fallback: indigo.
   static const Color seed = Color(0xFF4F46E5);
 
   static const String fontFamily = 'PlusJakartaSans';
@@ -157,7 +157,7 @@ class AppTheme {
   }
 }
 
-/// Warna semantik yang sengaja TIDAK ikut warna dinamis (REDESIGN_HANDOFF §4).
+/// Warna semantik yang sengaja TIDAK ikut warna dinamis.
 ///
 /// `danger`/`income` dipakai untuk isian (bar, ikon, titik). Untuk TEKS pakai
 /// `dangerText`/`incomeText`, yang lebih gelap di mode terang agar kontras

@@ -34,8 +34,9 @@ class TransactionState extends ChangeNotifier {
   String? _uid;
   int _accountVersion = 0;
 
-  /// Bertambah setiap kali akun berganti atau data dipulihkan dari cloud. `BudgetState` dan
-  /// `RecurringExpenseState` memakainya untuk ikut memuat ulang.
+  /// Bertambah setiap kali akun berganti atau data dipulihkan dari cloud.
+  /// `BudgetState`, `RecurringExpenseState`, dan `CategoryState` memakainya
+  /// untuk ikut memuat ulang.
   int get accountVersion => _accountVersion;
 
   UnmodifiableListView<TransactionModel> get items =>
@@ -88,7 +89,8 @@ class TransactionState extends ChangeNotifier {
     reloadAll();
   }
 
-  /// Muat ulang transaksi, dan lewat [accountVersion] juga anggaran + tagihan.
+  /// Muat ulang transaksi, dan lewat [accountVersion] juga anggaran, tagihan,
+  /// dan kategori.
   Future<void> reloadAll() {
     _accountVersion++;
     return loadMonth();

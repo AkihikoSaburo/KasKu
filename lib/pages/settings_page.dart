@@ -6,6 +6,7 @@ import '../state/settings_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/cloud_sync_card.dart';
+import '../widgets/icon_box.dart';
 import '../widgets/recurring_summary_card.dart';
 
 /// Pengaturan: profil, tema, pintu masuk Pengeluaran wajib, mata uang default,
@@ -259,14 +260,11 @@ class _RowCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 24, color: scheme.primary),
+              IconBox(
+                icon: icon,
+                color: scheme.primary,
+                background: scheme.primaryContainer,
+                iconSize: 24,
               ),
               const SizedBox(width: 12),
               Expanded(

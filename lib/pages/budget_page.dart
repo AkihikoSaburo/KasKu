@@ -11,6 +11,8 @@ import '../utils/amount_input_formatter.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../utils/validators.dart';
+import '../widgets/icon_box.dart';
 import '../widgets/month_filter.dart';
 import '../widgets/status_views.dart';
 
@@ -320,17 +322,12 @@ class _BudgetCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: over
-                            ? colors.dangerContainer
-                            : categoryTint(context, category),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(categoryIcon(category),
-                          size: 20, color: over ? colors.danger : accent),
+                    IconBox(
+                      icon: categoryIcon(category),
+                      color: over ? colors.danger : accent,
+                      background: over
+                          ? colors.dangerContainer
+                          : categoryTint(context, category),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -431,16 +428,11 @@ class _UnsetCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: categoryTint(context, categories[i]),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(categoryIcon(categories[i]),
-                          size: 18,
-                          color: categoryColor(context, categories[i])),
+                    CategoryIconBox(
+                      category: categories[i],
+                      size: 36,
+                      iconSize: 18,
+                      radius: 10,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -559,11 +551,7 @@ class _BudgetDialogState extends State<_BudgetDialog> {
             labelText: 'Batas per bulan',
             prefixText: 'Rp ',
           ),
-          validator: (v) {
-            final value = parseAmount(v ?? '');
-            if (value == null || value <= 0) return 'Masukkan angka > 0';
-            return null;
-          },
+          validator: validateAmount,
           onFieldSubmitted: (_) => _submit(),
         ),
       ),

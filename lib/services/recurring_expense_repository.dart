@@ -1,11 +1,6 @@
 import '../models/recurring_expense.dart';
 
 /// Kontrak penyimpanan pengeluaran wajib + catatan pembayarannya.
-///
-/// Untuk SQLite cukup dua tabel:
-/// - `recurring_expenses` (id PK, name, amount, categoryId, dueDay, note, active)
-/// - `recurring_payments` (recurringId, year, month, transactionId,
-///   PRIMARY KEY (recurringId, year, month))
 abstract class RecurringExpenseRepository {
   Future<List<RecurringExpense>> getAll();
 

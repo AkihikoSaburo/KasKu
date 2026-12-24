@@ -7,9 +7,9 @@ import '../state/budget_state.dart';
 import '../state/category_state.dart';
 import '../state/transaction_state.dart';
 import '../theme.dart';
-import '../utils/category_colors.dart';
-import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/icon_box.dart';
 import '../widgets/month_filter.dart';
 import '../widgets/status_views.dart';
 import 'recurring_expense_page.dart';
@@ -211,14 +211,12 @@ class _TotalCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: tint,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 20, color: accent),
+              IconBox(
+                icon: icon,
+                color: accent,
+                background: tint,
+                size: 36,
+                radius: 10,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -351,18 +349,11 @@ class TransactionTile extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: categoryTint(context, category),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        categoryIcon(category),
-                        size: 22,
-                        color: categoryColor(context, category),
-                      ),
+                    CategoryIconBox(
+                      category: category,
+                      size: 44,
+                      iconSize: 22,
+                      radius: 14,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -432,26 +423,4 @@ class TransactionTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Dialog konfirmasi hapus, dipakai di list dan halaman detail.
-Future<bool> confirmDeleteTransaction(BuildContext context) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Hapus transaksi?'),
-      content: const Text('Transaksi yang dihapus tidak bisa dikembalikan.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Hapus'),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
 }

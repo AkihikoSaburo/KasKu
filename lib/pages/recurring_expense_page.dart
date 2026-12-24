@@ -12,7 +12,10 @@ import '../utils/amount_input_formatter.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import '../utils/validators.dart';
+import '../widgets/icon_box.dart';
 import '../widgets/month_filter.dart';
+import '../widgets/page_app_bar.dart';
 import '../widgets/status_views.dart';
 import 'recurring_expense_form_page.dart';
 import 'transaction_detail_page.dart';
@@ -26,8 +29,6 @@ class RecurringExpensePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<RecurringExpenseState>();
     final expenses = state.expenses;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
 
     Widget body;
     if (state.isLoading && expenses.isEmpty) {
@@ -70,30 +71,7 @@ class RecurringExpensePage extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        titleTextStyle: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          color: scheme.onSurface,
-        ),
-        leadingWidth: 64,
-        leading: Center(
-          child: IconButton(
-            tooltip: 'Kembali',
-            constraints: BoxConstraints.tight(const Size.square(44)),
-            style: IconButton.styleFrom(
-              backgroundColor: theme.cardTheme.color,
-              side: BorderSide(color: scheme.outlineVariant),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-        ),
-        title: const Text('Pengeluaran wajib'),
-      ),
+      appBar: const PageAppBar(title: 'Pengeluaran wajib'),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab-recurring',
         tooltip: 'Tambah pengeluaran wajib',
@@ -366,14 +344,13 @@ class _RecurringTile extends StatelessWidget {
                       ? CrossAxisAlignment.start
                       : CrossAxisAlignment.center,
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: iconBg,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(icon, size: 22, color: iconColor),
+                    IconBox(
+                      icon: icon,
+                      color: iconColor,
+                      background: iconBg,
+                      size: 44,
+                      iconSize: 22,
+                      radius: 14,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -605,11 +582,7 @@ class _PayDialogState extends State<_PayDialog> {
                 prefixText: 'Rp ',
                 helperText: 'Boleh diubah jika tagihan bulan ini berbeda',
               ),
-              validator: (v) {
-                final value = parseAmount(v ?? '');
-                if (value == null || value <= 0) return 'Masukkan angka > 0';
-                return null;
-              },
+              validator: validateAmount,
             ),
             const SizedBox(height: 12),
             InkWell(

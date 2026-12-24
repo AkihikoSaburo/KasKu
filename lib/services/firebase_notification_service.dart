@@ -39,7 +39,7 @@ class FirebaseNotificationService implements NotificationService {
     final settings = await _messaging.requestPermission();
     debugPrint('Izin notifikasi: ${settings.authorizationStatus}');
 
-        // Token perangkat disimpan di users/{uid}.fcmToken, dan diperbarui saat
+    // Token perangkat disimpan di users/{uid}.fcmToken, dan diperbarui saat
     // token berganti.
     //
     // getToken()/onTokenRefresh sengaja tetap dipakai walau deprecated:

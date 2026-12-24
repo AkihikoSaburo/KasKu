@@ -28,6 +28,98 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
+/// Isian yang dipilih lewat dialog atau sheet (tanggal), bukan diketik.
+class PickerField extends StatelessWidget {
+  const PickerField({
+    super.key,
+    required this.value,
+    required this.color,
+    required this.onTap,
+    this.showArrow = false,
+  });
+
+  final String value;
+  final Color color;
+  final VoidCallback onTap;
+
+  /// Panah ke bawah di kanan, untuk pilihan yang membuka sheet.
+  final bool showArrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final radius = BorderRadius.circular(16);
+    return Material(
+      color: color,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Icons.event_outlined, size: 22, color: muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  value,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (showArrow) Icon(Icons.expand_more, color: muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol simpan di bawah form. Selama [saving], tombol nonaktif dan
+/// menampilkan "Menyimpan…".
+class SaveButton extends StatelessWidget {
+  const SaveButton({
+    super.key,
+    required this.label,
+    required this.saving,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool saving;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(56),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      onPressed: saving ? null : onPressed,
+      child: saving
+          ? const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 12),
+                Text('Menyimpan…'),
+              ],
+            )
+          : Text(label),
+    );
+  }
+}
+
 /// Grid kategori 3 kolom (pengganti dropdown), diakhiri sel "Buat baru".
 class CategoryGrid extends StatelessWidget {
   const CategoryGrid({

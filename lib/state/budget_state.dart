@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+
 import '../models/budget.dart';
 import '../services/budget_repository.dart';
 import 'transaction_state.dart';
@@ -73,17 +74,18 @@ class BudgetState extends ChangeNotifier {
     _year = year;
     _month = month;
     final account = _accountVersion;
+    // Sudah pindah bulan atau akun: hasil (atau error) ini tidak dipakai lagi.
+    bool isStale() =>
+        year != _year || month != _month || account != _accountVersion;
     _isLoading = true;
     _error = null;
     notifyListeners();
     try {
       final result = await _repo.getByMonth(year, month);
-      // Sudah pindah bulan atau akun: hasil ini tidak dipakai lagi.
-      if (year != _year || month != _month || account != _accountVersion) {
-        return;
-      }
+      if (isStale()) return;
       _budgets = result;
     } catch (e) {
+      if (isStale()) return;
       _budgets = [];
       _error = 'Gagal memuat anggaran: $e';
     }

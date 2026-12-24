@@ -6,6 +6,7 @@ import '../models/transaction_model.dart';
 import '../state/category_state.dart';
 import '../utils/category_colors.dart';
 import '../utils/category_icons.dart';
+import 'confirm_dialog.dart';
 import 'form_fields.dart';
 
 /// Label "Kategori" + [CategoryGrid], termasuk membuat dan mengubah kategori
@@ -138,27 +139,14 @@ class _CategorySheetState extends State<_CategorySheet> {
 
   Future<void> _delete() async {
     final category = widget.initial!;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Hapus kategori ${category.name}?'),
-        content: const Text(
+    final ok = await confirmDelete(
+      context,
+      title: 'Hapus kategori ${category.name}?',
+      message:
           'Kategori ini tidak bisa dipilih lagi. Transaksi lama tetap '
           'memakai nama dan ikonnya.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     await _run((state) async {
       await state.archive(category);
       return category.copyWith(archived: true);

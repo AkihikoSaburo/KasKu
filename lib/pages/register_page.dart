@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../state/auth_state.dart';
+import '../utils/validators.dart';
 import '../widgets/auth_field.dart';
-import 'login_page.dart' show validateEmail, validatePassword;
+import '../widgets/page_app_bar.dart';
 
-/// UI pendaftaran akun. Logika Firebase Auth diisi nanti di [AuthState].
+/// UI pendaftaran akun (email + password). Logikanya ada di [AuthState].
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -54,30 +55,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     return Scaffold(
       backgroundColor: pageColor,
-      appBar: AppBar(
-        backgroundColor: pageColor,
-        centerTitle: true,
-        titleTextStyle: text.titleMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          color: scheme.onSurface,
-        ),
-        leadingWidth: 64,
-        leading: Center(
-          child: IconButton(
-            constraints: BoxConstraints.tight(const Size.square(44)),
-            tooltip: 'Kembali',
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surfaceContainerLow,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-        ),
-        title: const Text('Daftar akun'),
-      ),
+      appBar: const PageAppBar(title: 'Daftar akun', isForm: true),
       body: SafeArea(
         top: false,
         child: Align(

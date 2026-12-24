@@ -1,7 +1,7 @@
 import '../models/transaction_model.dart';
 
 /// Kontrak penyimpanan cloud untuk SATU pengguna ([uid]): transaksi, serta
-/// dokumen lain (anggaran, tagihan, catatan bayar) per koleksi.
+/// dokumen lain (kategori, anggaran, tagihan, catatan bayar) per koleksi.
 ///
 /// `FirestoreTransactionService` (Firestore `users/{uid}/transactions/{id}`)
 /// dipakai aplikasi; test memakai fake in-memory, jadi tidak butuh plugin

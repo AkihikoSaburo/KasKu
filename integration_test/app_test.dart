@@ -5,7 +5,7 @@
 //   flutter test integration_test/app_test.dart -d <id-perangkat>
 //
 // Aplikasi dibangun lewat AppProviders + repository in-memory (bukan main()),
-// supaya test ini tidak bergantung pada Firebase/SQLite yang sedang dikerjakan.
+// supaya test ini tidak bergantung pada Firebase dan SQLite.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
