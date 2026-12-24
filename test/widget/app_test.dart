@@ -37,6 +37,19 @@ void main() {
     expect(find.text('Email wajib diisi'), findsOneWidget);
   });
 
+  testWidgets('tombol "Masuk dengan Google" → tampil Beranda', (tester) async {
+    await tester.pumpWidget(buildApp(loggedIn: false));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Masuk dengan Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Masuk dengan Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk dengan Google'), findsNothing);
+    expect(find.text('Mei 2026'), findsOneWidget);
+  });
+
   testWidgets('dashboard menampilkan saldo dan peringatan anggaran',
       (tester) async {
     await tester.pumpWidget(buildApp());

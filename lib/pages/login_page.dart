@@ -21,8 +21,7 @@ String? validatePassword(String? value) {
   return null;
 }
 
-/// UI login. Logika autentikasi sungguhan (Firebase Auth) ada di [AuthState]
-/// dan akan diisi nanti.
+/// UI login: email + password atau akun Google. Logikanya ada di [AuthState].
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -36,6 +35,9 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
 
+  /// Tombol mana yang sedang berjalan, supaya loading tampil di tombol itu.
+  bool _viaGoogle = false;
+
   @override
   void dispose() {
     _emailCtrl.dispose();
@@ -45,10 +47,20 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    _viaGoogle = false;
+    await _run((auth) => auth.login(_emailCtrl.text.trim(), _passwordCtrl.text));
+  }
+
+  Future<void> _submitGoogle() async {
+    _viaGoogle = true;
+    await _run((auth) => auth.loginWithGoogle());
+  }
+
+  Future<void> _run(Future<void> Function(AuthState auth) action) async {
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthState>();
     final messenger = ScaffoldMessenger.of(context);
-    await auth.login(_emailCtrl.text.trim(), _passwordCtrl.text);
+    await action(auth);
     if (auth.error != null) {
       messenger.showSnackBar(SnackBar(content: Text(auth.error!)));
     }
@@ -175,13 +187,59 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 onPressed: loading ? null : _submit,
-                child: loading
+                child: loading && !_viaGoogle
                     ? const SizedBox.square(
                         dimension: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text('Masuk'),
               ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'atau',
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                foregroundColor: scheme.onSurface,
+                side: BorderSide(color: scheme.outlineVariant),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              onPressed: loading ? null : _submitGoogle,
+              child: loading && _viaGoogle
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Image.asset(
+                          'assets/images/google_logo.png',
+                          width: 20,
+                          height: 20,
+                          excludeFromSemantics: true,
+                        ),
+                        const SizedBox(width: 12),
+                        const Flexible(child: Text('Masuk dengan Google')),
+                      ],
+                    ),
             ),
             const SizedBox(height: 8),
             Row(

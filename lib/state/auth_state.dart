@@ -51,6 +51,9 @@ class AuthState extends ChangeNotifier {
   Future<void> register(String email, String password) =>
       _run(() => _service.register(email, password));
 
+  /// Masuk dengan Google. Kalau dibatalkan pengguna, [error] tetap null.
+  Future<void> loginWithGoogle() => _run(_service.signInWithGoogle);
+
   Future<void> logout() => _run(_service.signOut);
 
   Future<void> _run(Future<void> Function() action) async {
@@ -64,7 +67,7 @@ class AuthState extends ChangeNotifier {
       _user = _service.currentUser;
       _initializing = false;
     } on AuthException catch (e) {
-      _error = e.message;
+      if (e.code != AuthException.canceled) _error = e.message;
     } catch (e) {
       _error = 'Terjadi kesalahan: $e';
     } finally {
