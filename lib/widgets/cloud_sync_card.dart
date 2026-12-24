@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/transaction_model.dart';
 import '../services/cloud_transaction_service.dart';
+import '../services/sync_service.dart';
 import '../utils/format.dart';
 
 /// Kartu "Data di cloud" di Pengaturan.
@@ -32,6 +33,9 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
       _stream = cloud?.watchAll();
     }
 
+    final canSync = context.watch<SyncController?>() != null;
+    final syncButton = canSync ? const _SyncNowButton() : null;
+
     final stream = _stream;
     if (stream == null) {
       return const _CloudTile(
@@ -51,6 +55,7 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
             title: 'Gagal membaca data cloud',
             subtitle: _errorText(snapshot.error),
             isError: true,
+            trailing: syncButton,
           );
         }
         // 2. Loading (belum ada data pertama)
@@ -65,10 +70,11 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
         final items = snapshot.data!;
         // 3. Kosong
         if (items.isEmpty) {
-          return const _CloudTile(
+          return _CloudTile(
             icon: Icons.cloud_outlined,
             title: 'Belum ada transaksi di cloud',
             subtitle: 'Transaksi baru akan terkirim otomatis saat online',
+            trailing: syncButton,
           );
         }
         // 4. Ada data
@@ -79,6 +85,7 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
           icon: Icons.cloud_done_outlined,
           title: '${items.length} transaksi tersimpan di cloud',
           subtitle: 'Terakhir diperbarui ${formatShortDate(latest)}',
+          trailing: syncButton,
         );
       },
     );
@@ -101,6 +108,7 @@ class _CloudTile extends StatelessWidget {
     required this.subtitle,
     this.loading = false,
     this.isError = false,
+    this.trailing,
   });
 
   final IconData icon;
@@ -108,6 +116,7 @@ class _CloudTile extends StatelessWidget {
   final String subtitle;
   final bool loading;
   final bool isError;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -155,9 +164,60 @@ class _CloudTile extends StatelessWidget {
                 ],
               ),
             ),
+            if (trailing case final trailing?) ...[
+              const SizedBox(width: 8),
+              trailing,
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Tombol "Sinkronkan sekarang": kirim semua draft tanpa menunggu pemicu
+/// otomatis. Berguna untuk demo offline → online.
+class _SyncNowButton extends StatefulWidget {
+  const _SyncNowButton();
+
+  @override
+  State<_SyncNowButton> createState() => _SyncNowButtonState();
+}
+
+class _SyncNowButtonState extends State<_SyncNowButton> {
+  bool _busy = false;
+
+  Future<void> _sync() async {
+    final controller = context.read<SyncController?>();
+    if (controller == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final result = await controller.syncNow();
+    if (mounted) setState(() => _busy = false);
+    final message = result.failed > 0
+        ? '${result.sent} terkirim, ${result.failed} gagal (dicoba lagi nanti)'
+        : result.sent > 0
+            ? '${result.sent} transaksi terkirim ke cloud'
+            : 'Semua transaksi sudah tersinkron';
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_busy) {
+      return const SizedBox(
+        width: 40,
+        height: 40,
+        child: Padding(
+          padding: EdgeInsets.all(10),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    return IconButton(
+      tooltip: 'Sinkronkan sekarang',
+      icon: const Icon(Icons.sync),
+      onPressed: _sync,
     );
   }
 }
