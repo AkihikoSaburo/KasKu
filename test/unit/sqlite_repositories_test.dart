@@ -48,7 +48,7 @@ void main() {
 
   group('SqliteTransactionRepository', () {
     late SqliteTransactionRepository repo;
-    setUp(() => repo = SqliteTransactionRepository(db));
+    setUp(() => repo = SqliteTransactionRepository(() async => db));
 
     test('add lalu getByMonth mengembalikan data yang sama persis', () async {
       final t = tx('a', DateTime(2026, 5, 10, 12, 30), note: 'Nasi kuning');
@@ -139,7 +139,7 @@ void main() {
 
   group('SqliteBudgetRepository', () {
     late SqliteBudgetRepository repo;
-    setUp(() => repo = SqliteBudgetRepository(db));
+    setUp(() => repo = SqliteBudgetRepository(() async => db));
 
     const makanMei = Budget(
       id: 'b1',
@@ -170,7 +170,7 @@ void main() {
 
   group('SqliteRecurringExpenseRepository', () {
     late SqliteRecurringExpenseRepository repo;
-    setUp(() => repo = SqliteRecurringExpenseRepository(db));
+    setUp(() => repo = SqliteRecurringExpenseRepository(() async => db));
 
     const kos = RecurringExpense(
       id: 'rec-kos',
@@ -249,7 +249,7 @@ void main() {
       factory: databaseFactoryFfiNoIsolate,
       path: path,
     );
-    await SqliteTransactionRepository(first).add(tx('a', DateTime(2026, 5, 1)));
+    await SqliteTransactionRepository(() async => first).add(tx('a', DateTime(2026, 5, 1)));
     await first.close();
 
     final reopened = await KasKuDatabase.open(
@@ -257,7 +257,7 @@ void main() {
       path: path,
     );
     addTearDown(reopened.close);
-    final rows = await SqliteTransactionRepository(reopened)
+    final rows = await SqliteTransactionRepository(() async => reopened)
         .getByMonth(2026, 5);
     expect(rows.map((t) => t.id), ['a']);
   });

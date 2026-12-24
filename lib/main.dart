@@ -14,7 +14,7 @@ import 'services/firebase_auth_service.dart';
 import 'services/firebase_notification_service.dart';
 import 'services/firestore_transaction_service.dart';
 import 'services/sync_service.dart';
-import 'storage/kasku_database.dart';
+import 'storage/account_databases.dart';
 import 'storage/shared_prefs_settings_storage.dart';
 import 'storage/sqlite_budget_repository.dart';
 import 'storage/sqlite_recurring_expense_repository.dart';
@@ -37,15 +37,19 @@ Future<void> main() async {
   // Auth sendiri (lihat AuthGate).
   final settingsStorage = await SharedPrefsSettingsStorage.create();
 
-  // Data tersimpan permanen di SQLite (kasku.db). Satu-satunya tempat
-  // repository dipilih: UI dan state hanya mengenal interface-nya. Test
+  final authService =
+      FirebaseAuthService(FirebaseAuth.instance, GoogleSignIn.instance);
+
+  // Data tersimpan permanen di SQLite, satu file per akun. Satu-satunya
+  // tempat repository dipilih: UI dan state hanya mengenal interface-nya. Test
   // memakai fake/in-memory lewat AppProviders.
-  final db = await KasKuDatabase.open();
+  final databases =
+      AccountDatabases(currentUid: () => authService.currentUser?.uid);
   // Dibungkus supaya perubahan lokal memicu sinkronisasi ke Firestore.
   final transactionRepo =
-      SyncingTransactionRepository(SqliteTransactionRepository(db));
-  final budgetRepo = SqliteBudgetRepository(db);
-  final recurringRepo = SqliteRecurringExpenseRepository(db);
+      SyncingTransactionRepository(SqliteTransactionRepository(databases.current));
+  final budgetRepo = SqliteBudgetRepository(databases.current);
+  final recurringRepo = SqliteRecurringExpenseRepository(databases.current);
 
   runApp(
     AppProviders(
@@ -53,8 +57,7 @@ Future<void> main() async {
       budgetRepository: budgetRepo,
       recurringExpenseRepository: recurringRepo,
       settingsStorage: settingsStorage,
-      authService:
-          FirebaseAuthService(FirebaseAuth.instance, GoogleSignIn.instance),
+      authService: authService,
       cloudServiceFactory: (uid) =>
           FirestoreTransactionService(FirebaseFirestore.instance, uid),
       onlineChanges: Connectivity().onConnectivityChanged

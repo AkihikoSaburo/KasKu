@@ -1,7 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-/// Database SQLite lokal KasKu (`kasku.db`).
+/// Database SQLite lokal KasKu. File-nya satu per akun, lihat `AccountDatabases`.
 ///
 /// Empat tabel, sesuai `toMap()` di model:
 /// - `transactions`: cache transaksi + status sinkron (`syncStatus` draft/synced)
@@ -15,6 +15,7 @@ import 'package:sqflite/sqflite.dart';
 class KasKuDatabase {
   KasKuDatabase._();
 
+  /// Nama file versi lama (satu database untuk semua akun).
   static const String fileName = 'kasku.db';
   static const int version = 1;
 

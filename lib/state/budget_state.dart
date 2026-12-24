@@ -20,6 +20,7 @@ class BudgetState extends ChangeNotifier {
   Map<String, double> _spent = {};
   int? _year;
   int? _month;
+  int _accountVersion = 0;
   bool _isLoading = false;
   String? _error;
 
@@ -50,7 +51,12 @@ class BudgetState extends ChangeNotifier {
   }
 
   void _syncWith(TransactionState tx) {
-    if (tx.selectedYear != _year || tx.selectedMonth != _month) {
+    if (tx.accountVersion != _accountVersion) {
+      // Akun berganti: jangan tampilkan anggaran akun sebelumnya.
+      _accountVersion = tx.accountVersion;
+      _budgets = [];
+      loadMonth(tx.selectedYear, tx.selectedMonth);
+    } else if (tx.selectedYear != _year || tx.selectedMonth != _month) {
       loadMonth(tx.selectedYear, tx.selectedMonth);
     }
     updateSpending(tx.expenseByCategory);
@@ -66,12 +72,16 @@ class BudgetState extends ChangeNotifier {
   Future<void> loadMonth(int year, int month) async {
     _year = year;
     _month = month;
+    final account = _accountVersion;
     _isLoading = true;
     _error = null;
     notifyListeners();
     try {
       final result = await _repo.getByMonth(year, month);
-      if (year != _year || month != _month) return; // sudah pindah bulan
+      // Sudah pindah bulan atau akun: hasil ini tidak dipakai lagi.
+      if (year != _year || month != _month || account != _accountVersion) {
+        return;
+      }
       _budgets = result;
     } catch (e) {
       _budgets = [];
