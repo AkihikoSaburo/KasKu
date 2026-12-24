@@ -585,6 +585,9 @@ class _PayDialogState extends State<_PayDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      // Bisa digulir saat keyboard muncul di layar kecil, supaya isi dialog
+      // tidak terjepit atau overflow.
+      scrollable: true,
       title: Text('Bayar ${widget.expense.name}'),
       content: Form(
         key: _formKey,
