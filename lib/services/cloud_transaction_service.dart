@@ -1,6 +1,7 @@
 import '../models/transaction_model.dart';
 
-/// Kontrak penyimpanan transaksi di cloud untuk SATU pengguna ([uid]).
+/// Kontrak penyimpanan cloud untuk SATU pengguna ([uid]): transaksi, serta
+/// dokumen lain (anggaran, tagihan, catatan bayar) per koleksi.
 ///
 /// `FirestoreTransactionService` (Firestore `users/{uid}/transactions/{id}`)
 /// dipakai aplikasi; test memakai fake in-memory, jadi tidak butuh plugin
@@ -22,4 +23,13 @@ abstract class CloudTransactionService {
 
   /// Semua transaksi milik [uid], ter-update realtime.
   Stream<List<TransactionModel>> watchAll();
+
+  /// Simpan atau timpa `users/{uid}/{collection}/{id}`.
+  Future<void> setDocument(
+      String collection, String id, Map<String, dynamic> data);
+
+  Future<void> deleteDocument(String collection, String id);
+
+  /// Semua dokumen satu koleksi, langsung dari server seperti [fetchAll].
+  Future<List<Map<String, dynamic>>> fetchDocuments(String collection);
 }

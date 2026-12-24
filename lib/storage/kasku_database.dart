@@ -1,6 +1,8 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'synced_tables.dart';
+
 /// Database SQLite lokal KasKu. File-nya satu per akun, lihat `AccountDatabases`.
 ///
 /// Empat tabel, sesuai `toMap()` di model:
@@ -10,6 +12,9 @@ import 'package:sqflite/sqflite.dart';
 /// - `recurring_payments`: catatan bayar tagihan per bulan,
 ///   PRIMARY KEY (recurringId, year, month)
 ///
+/// Ditambah `pending_docs` (versi 2): antrean anggaran dan tagihan yang belum
+/// terkirim ke cloud.
+///
 /// Semua query di repository memakai parameter `?` (parameterized), tidak
 /// pernah menyambung nilai ke string SQL.
 class KasKuDatabase {
@@ -17,7 +22,7 @@ class KasKuDatabase {
 
   /// Nama file versi lama (satu database untuk semua akun).
   static const String fileName = 'kasku.db';
-  static const int version = 1;
+  static const int version = 2;
 
   /// Membuka (dan membuat bila belum ada) database di folder database
   /// aplikasi. [factory] dan [path] bisa diganti di test, mis.
@@ -31,6 +36,7 @@ class KasKuDatabase {
         version: version,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
   }
@@ -95,5 +101,26 @@ class KasKuDatabase {
     ''');
 
     await batch.commit(noResult: true);
+    await _createPendingDocs(db);
+  }
+
+  static Future<void> _createPendingDocs(Database db) => db.execute('''
+        CREATE TABLE pending_docs (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          collection TEXT NOT NULL,
+          docId TEXT NOT NULL,
+          UNIQUE (collection, docId)
+        )
+      ''');
+
+  /// Versi 1 → 2: anggaran dan tagihan yang sudah ada masuk antrean, jadi
+  /// ikut terkirim ke cloud setelah aplikasi diperbarui.
+  static Future<void> _onUpgrade(Database db, int from, int to) async {
+    if (from < 2) {
+      await _createPendingDocs(db);
+      for (final table in SyncedTable.values) {
+        await table.markPending(db);
+      }
+    }
   }
 }

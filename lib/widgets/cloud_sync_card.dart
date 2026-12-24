@@ -203,11 +203,11 @@ class _SyncNowButtonState extends State<_SyncNowButton> {
     } else if (result.restoreFailed) {
       message = 'Gagal mengambil data dari cloud, dicoba lagi otomatis';
     } else if (result.restored > 0) {
-      message = '${result.restored} transaksi dipulihkan dari cloud';
+      message = '${result.restored} data dipulihkan dari cloud';
     } else if (result.sent > 0) {
-      message = '${result.sent} transaksi terkirim ke cloud';
+      message = '${result.sent} data terkirim ke cloud';
     } else {
-      message = 'Semua transaksi sudah tersinkron';
+      message = 'Semua data sudah tersinkron';
     }
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }

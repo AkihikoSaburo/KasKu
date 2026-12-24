@@ -69,11 +69,11 @@ void main() {
     await pumpCard(tester);
 
     await tapSync(tester);
-    expect(find.text('1 transaksi terkirim ke cloud'), findsOneWidget);
+    expect(find.text('1 data terkirim ke cloud'), findsOneWidget);
 
     await tester.pumpAndSettle(const Duration(seconds: 5)); // SnackBar hilang
     await tapSync(tester);
-    expect(find.text('Semua transaksi sudah tersinkron'), findsOneWidget);
+    expect(find.text('Semua data sudah tersinkron'), findsOneWidget);
   });
 
   testWidgets('tombol sinkron saat putaran lain berjalan: pesan masih berjalan',
@@ -88,7 +88,7 @@ void main() {
       find.text('Sinkronisasi masih berjalan, sisanya dikirim setelah ini'),
       findsOneWidget,
     );
-    expect(find.text('Semua transaksi sudah tersinkron'), findsNothing);
+    expect(find.text('Semua data sudah tersinkron'), findsNothing);
 
     cloud.gate!.complete();
     await tester.pump(const Duration(seconds: 1));
@@ -111,6 +111,6 @@ void main() {
     );
 
     await tapSync(tester);
-    expect(find.text('1 transaksi dipulihkan dari cloud'), findsOneWidget);
+    expect(find.text('1 data dipulihkan dari cloud'), findsOneWidget);
   });
 }
