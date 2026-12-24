@@ -114,11 +114,14 @@ class AppProviders extends StatelessWidget {
             return previous?.uid == uid ? previous : factory(uid);
           },
         ),
+        // Akun berganti → data akun lama dikosongkan, data akun baru dimuat.
         ChangeNotifierProvider<TransactionState>(
-          create: (_) => TransactionState(
+          create: (ctx) => TransactionState(
             transactionRepository,
             initialMonth: initialMonth,
-          )..loadMonth(),
+          )
+            ..bindTo(ctx.read<AuthState>())
+            ..loadMonth(),
         ),
         // BudgetState mengikuti bulan & pengeluaran dari TransactionState.
         ChangeNotifierProvider<BudgetState>(

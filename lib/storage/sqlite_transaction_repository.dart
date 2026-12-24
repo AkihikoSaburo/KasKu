@@ -5,11 +5,13 @@ import '../services/syncable_transaction_repository.dart';
 
 /// [SyncableTransactionRepository] berbasis SQLite (tabel `transactions`).
 class SqliteTransactionRepository implements SyncableTransactionRepository {
-  SqliteTransactionRepository(this._db);
+  SqliteTransactionRepository(this._database);
 
   static const String table = 'transactions';
 
-  final Database _db;
+  /// Database akun yang sedang masuk (`AccountDatabases.current`). Ditanyakan
+  /// di setiap operasi karena akunnya bisa berganti.
+  final Future<Database> Function() _database;
 
   /// Transaksi dengan `date` di [year]-[month], terbaru dulu. Rentang
   /// [awal bulan, awal bulan berikutnya) dalam waktu lokal.
@@ -17,7 +19,7 @@ class SqliteTransactionRepository implements SyncableTransactionRepository {
   Future<List<TransactionModel>> getByMonth(int year, int month) async {
     final start = DateTime(year, month).millisecondsSinceEpoch;
     final end = DateTime(year, month + 1).millisecondsSinceEpoch;
-    final rows = await _db.query(
+    final rows = await (await _database()).query(
       table,
       where: 'date >= ? AND date < ?',
       whereArgs: [start, end],
@@ -28,7 +30,7 @@ class SqliteTransactionRepository implements SyncableTransactionRepository {
 
   @override
   Future<void> add(TransactionModel t) async {
-    await _db.insert(
+    await (await _database()).insert(
       table,
       t.toMap(),
       conflictAlgorithm: ConflictAlgorithm.abort,
@@ -37,7 +39,7 @@ class SqliteTransactionRepository implements SyncableTransactionRepository {
 
   @override
   Future<void> update(TransactionModel t) async {
-    final count = await _db.update(
+    final count = await (await _database()).update(
       table,
       t.toMap(),
       where: 'id = ?',
@@ -48,12 +50,12 @@ class SqliteTransactionRepository implements SyncableTransactionRepository {
 
   @override
   Future<void> delete(String id) async {
-    await _db.delete(table, where: 'id = ?', whereArgs: [id]);
+    await (await _database()).delete(table, where: 'id = ?', whereArgs: [id]);
   }
 
   @override
   Future<List<TransactionModel>> getDrafts() async {
-    final rows = await _db.query(
+    final rows = await (await _database()).query(
       table,
       where: 'syncStatus = ?',
       whereArgs: [SyncStatus.draft.name],
@@ -64,7 +66,7 @@ class SqliteTransactionRepository implements SyncableTransactionRepository {
 
   @override
   Future<void> markSynced(String id, {required DateTime updatedAt}) async {
-    await _db.update(
+    await (await _database()).update(
       table,
       {'syncStatus': SyncStatus.synced.name},
       where: 'id = ? AND updatedAt = ?',

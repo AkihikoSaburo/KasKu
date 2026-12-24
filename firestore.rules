@@ -1,12 +1,68 @@
 rules_version = '2';
 
-// Setiap pengguna hanya boleh membaca dan menulis datanya sendiri di
-// users/{uid}/... (termasuk dokumen users/{uid} untuk token FCM).
-// Pengguna yang belum login atau uid lain selalu ditolak.
+// Struktur data:
+//   users/{uid}                    token FCM perangkat
+//   users/{uid}/transactions/{id}  TransactionModel.toJson()
+//
+// Setiap pengguna hanya boleh mengakses datanya sendiri, dan isi dokumen harus
+// sesuai model. Path yang tidak disebut di sini otomatis ditolak.
+//
+// Kalau field TransactionModel berubah, perbarui isValidTransaction() lalu
+// deploy rules SEBELUM merilis aplikasi. Kalau tidak, transaksi ditolak dan
+// tetap berstatus draft.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Format DateTime.toIso8601String().
+    function isIsoDate(value) {
+      return value is string
+        && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3,6}Z?$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasOnly(['fcmToken', 'fcmTokenUpdatedAt'])
+        && data.keys().hasAll(['fcmToken', 'fcmTokenUpdatedAt'])
+        && data.fcmToken is string
+        && data.fcmToken.size() > 0
+        && data.fcmToken.size() <= 4096
+        && data.fcmTokenUpdatedAt == request.time;
+    }
+
+    function isValidTransaction(id, data) {
+      let fields = ['id', 'amount', 'currency', 'amountIdr', 'categoryId',
+                    'type', 'date', 'note', 'syncStatus', 'updatedAt'];
+      return data.keys().hasOnly(fields)
+        && data.keys().hasAll(fields)
+        && data.id == id
+        && data.amount is number && data.amount > 0
+        && data.amountIdr is number && data.amountIdr > 0
+        && data.currency is string && data.currency.matches('^[A-Z]{3}$')
+        && data.categoryId is string
+        && data.categoryId.size() > 0 && data.categoryId.size() <= 50
+        && data.type in ['income', 'expense']
+        && isIsoDate(data.date)
+        // Batasnya longgar: catatan bisa berasal dari nama tagihan rutin,
+        // yang panjangnya tidak dibatasi di form.
+        && (data.note == null
+            || (data.note is string && data.note.size() <= 2000))
+        && data.syncStatus in ['draft', 'synced']
+        && isIsoDate(data.updatedAt);
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+                            && isValidUserProfile(request.resource.data);
+
+      match /transactions/{transactionId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && isValidTransaction(transactionId, request.resource.data);
+      }
     }
   }
 }

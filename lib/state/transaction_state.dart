@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/transaction_model.dart';
 import '../services/transaction_repository.dart';
+import 'auth_state.dart';
 
 /// State daftar transaksi untuk bulan yang sedang dipilih.
 ///
@@ -28,6 +29,14 @@ class TransactionState extends ChangeNotifier {
   /// menekan "bulan berikutnya" berkali-kali dengan cepat) tidak menimpa hasil
   /// yang baru.
   int _loadToken = 0;
+
+  AuthState? _auth;
+  String? _uid;
+  int _accountVersion = 0;
+
+  /// Bertambah setiap kali akun berganti. `BudgetState` dan
+  /// `RecurringExpenseState` memakainya untuk ikut memuat ulang.
+  int get accountVersion => _accountVersion;
 
   UnmodifiableListView<TransactionModel> get items =>
       UnmodifiableListView(_items);
@@ -61,6 +70,23 @@ class TransactionState extends ChangeNotifier {
       if (t.id == id) return t;
     }
     return null;
+  }
+
+  /// Ikuti akun yang sedang masuk: begitu `uid` berganti, transaksi akun
+  /// sebelumnya langsung dibuang dari memori lalu data akun baru dimuat.
+  void bindTo(AuthState auth) {
+    _auth?.removeListener(_onAuthChanged);
+    _auth = auth..addListener(_onAuthChanged);
+    _uid = auth.uid;
+  }
+
+  void _onAuthChanged() {
+    final uid = _auth?.uid;
+    if (uid == _uid) return;
+    _uid = uid;
+    _accountVersion++;
+    _items = [];
+    loadMonth();
   }
 
   /// Muat transaksi untuk [year]/[month]. Tanpa argumen = muat ulang bulan
@@ -123,5 +149,11 @@ class TransactionState extends ChangeNotifier {
       rethrow;
     }
     await loadMonth();
+  }
+
+  @override
+  void dispose() {
+    _auth?.removeListener(_onAuthChanged);
+    super.dispose();
   }
 }

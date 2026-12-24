@@ -43,6 +43,7 @@ class RecurringExpenseState extends ChangeNotifier {
   Map<String, String> _paid = {};
   int? _year;
   int? _month;
+  int _accountVersion = 0;
   bool _isLoading = false;
   String? _error;
 
@@ -73,8 +74,15 @@ class RecurringExpenseState extends ChangeNotifier {
   void bindTo(TransactionState tx) {
     unbind();
     _tx = tx;
+    _accountVersion = tx.accountVersion;
     _txListener = () {
-      if (tx.selectedYear != _year || tx.selectedMonth != _month) {
+      if (tx.accountVersion != _accountVersion) {
+        // Akun berganti: jangan tampilkan tagihan akun sebelumnya.
+        _accountVersion = tx.accountVersion;
+        _expenses = [];
+        _paid = {};
+        loadMonth(tx.selectedYear, tx.selectedMonth);
+      } else if (tx.selectedYear != _year || tx.selectedMonth != _month) {
         loadMonth(tx.selectedYear, tx.selectedMonth);
       } else {
         // Status lunas bergantung pada transaksi (mis. pembayaran dihapus).
@@ -94,13 +102,17 @@ class RecurringExpenseState extends ChangeNotifier {
   Future<void> loadMonth(int year, int month) async {
     _year = year;
     _month = month;
+    final account = _accountVersion;
     _isLoading = true;
     _error = null;
     notifyListeners();
     try {
       final expenses = await _repo.getAll();
       final payments = await _repo.getPaymentsByMonth(year, month);
-      if (year != _year || month != _month) return; // sudah pindah bulan
+      // Sudah pindah bulan atau akun: hasil ini tidak dipakai lagi.
+      if (year != _year || month != _month || account != _accountVersion) {
+        return;
+      }
       _expenses = expenses;
       _paid = {for (final p in payments) p.recurringId: p.transactionId};
     } catch (e) {

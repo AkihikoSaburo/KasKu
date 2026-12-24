@@ -21,6 +21,10 @@ class AuthUser {
 class AuthException implements Exception {
   const AuthException(this.code, this.message);
 
+  /// Pengguna menutup pilihan akun Google. Bukan kesalahan, jadi tidak perlu
+  /// ditampilkan.
+  static const String canceled = 'canceled';
+
   /// Kode asli dari Firebase, mis. `wrong-password`.
   final String code;
 
@@ -51,6 +55,15 @@ String authErrorMessage(String code) {
       return 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi';
     case 'user-disabled':
       return 'Akun ini dinonaktifkan';
+    case 'account-exists-with-different-credential':
+      return 'Email ini sudah terdaftar dengan cara masuk lain';
+    case 'google-not-configured':
+    case 'operation-not-allowed':
+      return 'Cara masuk ini belum diaktifkan';
+    case 'google-failed':
+      return 'Gagal masuk dengan Google. Periksa koneksi internet lalu coba lagi';
+    case 'unknown':
+      return 'Server tidak bisa dihubungi. Coba lagi atau ganti jaringan';
     default:
       return 'Gagal masuk ($code)';
   }
@@ -75,6 +88,11 @@ abstract class AuthService {
   /// Melempar [AuthException] kalau gagal. Berhasil = langsung masuk.
   Future<void> register(String email, String password);
 
+  /// Masuk dengan akun Google. Akun baru dibuat otomatis saat pertama kali.
+  /// Melempar [AuthException]; kodenya [AuthException.canceled] kalau
+  /// pengguna membatalkan.
+  Future<void> signInWithGoogle();
+
   Future<void> signOut();
 }
 
@@ -83,8 +101,15 @@ abstract class AuthService {
 /// Tanpa [accounts], email/password apa pun diterima (seperti auth dummy
 /// sebelumnya). Dengan [accounts], password dicek sehingga error bisa diuji.
 class InMemoryAuthService extends AuthService {
-    InMemoryAuthService({AuthUser? signedInAs, this._accounts})
+    InMemoryAuthService({AuthUser? signedInAs, this._accounts, this.googleError})
       : _user = signedInAs;
+
+  /// Kalau diisi, [signInWithGoogle] gagal dengan kode ini.
+  final String? googleError;
+
+  /// Akun yang dipakai [signInWithGoogle].
+  static const AuthUser googleUser =
+      AuthUser(uid: 'google-uid', email: 'demo.google@gmail.com');
 
   /// Pengguna contoh untuk `AppProviders(startLoggedIn: true)`.
   static const AuthUser demoUser =
@@ -134,6 +159,13 @@ class InMemoryAuthService extends AuthService {
       accounts[email] = password;
     }
     _set(AuthUser(uid: _uidFor(email), email: email));
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    final code = googleError;
+    if (code != null) throw AuthException(code, authErrorMessage(code));
+    _set(googleUser);
   }
 
   @override

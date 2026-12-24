@@ -74,6 +74,44 @@ void main() {
       auth.dispose();
     });
 
+    test('masuk dengan Google → keluar', () async {
+      final auth = AuthState(InMemoryAuthService());
+      await flush();
+
+      await auth.loginWithGoogle();
+      expect(auth.error, isNull);
+      expect(auth.uid, InMemoryAuthService.googleUser.uid);
+      expect(auth.email, InMemoryAuthService.googleUser.email);
+
+      await auth.logout();
+      expect(auth.isLoggedIn, isFalse);
+      auth.dispose();
+    });
+
+    test('Google dibatalkan pengguna: belum login dan tanpa pesan error',
+        () async {
+      final auth = AuthState(
+        InMemoryAuthService(googleError: AuthException.canceled),
+      );
+      await flush();
+
+      await auth.loginWithGoogle();
+      expect(auth.isLoggedIn, isFalse);
+      expect(auth.error, isNull);
+      expect(auth.isLoading, isFalse);
+      auth.dispose();
+    });
+
+    test('Google gagal: error berbahasa Indonesia', () async {
+      final auth = AuthState(InMemoryAuthService(googleError: 'google-failed'));
+      await flush();
+
+      await auth.loginWithGoogle();
+      expect(auth.isLoggedIn, isFalse);
+      expect(auth.error, startsWith('Gagal masuk dengan Google'));
+      auth.dispose();
+    });
+
     test('perubahan sesi dari luar (stream) ikut terbaca', () async {
       final service = InMemoryAuthService();
       final auth = AuthState(service);
@@ -96,6 +134,7 @@ void main() {
       expect(authErrorMessage('weak-password'), 'Password minimal 6 karakter');
       expect(
           authErrorMessage('network-request-failed'), 'Tidak ada koneksi internet');
+      expect(authErrorMessage('unknown'), contains('ganti jaringan'));
       expect(authErrorMessage('kode-aneh'), contains('kode-aneh'));
     });
   });

@@ -5,15 +5,17 @@ import '../services/budget_repository.dart';
 
 /// [BudgetRepository] berbasis SQLite (tabel `budgets`).
 class SqliteBudgetRepository implements BudgetRepository {
-  SqliteBudgetRepository(this._db);
+  SqliteBudgetRepository(this._database);
 
   static const String table = 'budgets';
 
-  final Database _db;
+  /// Database akun yang sedang masuk (`AccountDatabases.current`). Ditanyakan
+  /// di setiap operasi karena akunnya bisa berganti.
+  final Future<Database> Function() _database;
 
   @override
   Future<List<Budget>> getByMonth(int year, int month) async {
-    final rows = await _db.query(
+    final rows = await (await _database()).query(
       table,
       where: 'year = ? AND month = ?',
       whereArgs: [year, month],
@@ -25,7 +27,7 @@ class SqliteBudgetRepository implements BudgetRepository {
   /// `INSERT OR REPLACE` supaya baris yang ada tidak dihapus lalu dibuat ulang.
   @override
   Future<void> upsert(Budget b) async {
-    await _db.transaction((txn) async {
+    await (await _database()).transaction((txn) async {
       final count = await txn.update(
         table,
         b.toMap(),
@@ -38,6 +40,6 @@ class SqliteBudgetRepository implements BudgetRepository {
 
   @override
   Future<void> delete(String id) async {
-    await _db.delete(table, where: 'id = ?', whereArgs: [id]);
+    await (await _database()).delete(table, where: 'id = ?', whereArgs: [id]);
   }
 }

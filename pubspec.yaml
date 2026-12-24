@@ -48,6 +48,7 @@ dependencies:
   cloud_firestore: ^7.3.0
   connectivity_plus: ^7.3.2
   firebase_messaging: ^17.2.0
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:
@@ -76,6 +77,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Logo "G" untuk tombol "Masuk dengan Google" (warna resmi, jangan diubah).
+  assets:
+    - assets/images/google_logo.png
 
   # Plus Jakarta Sans (SIL OFL 1.1, lihat assets/fonts/OFL.txt).
   fonts:
