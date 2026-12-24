@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/transaction_model.dart';
 import '../state/transaction_state.dart';
 import 'cloud_transaction_service.dart';
+import 'syncable_document_store.dart';
 import 'syncable_transaction_repository.dart';
 
 /// Hasil satu putaran sinkronisasi.
@@ -17,16 +18,16 @@ class SyncResult {
     this.restoreFailed = false,
   });
 
-  /// Jumlah draft yang sudah diterima server dan ditandai synced.
+  /// Jumlah data (transaksi, anggaran, tagihan) yang sudah diterima server.
   final int sent;
 
-  /// Jumlah draft yang gagal dikirim (tetap draft, dicoba lagi nanti).
+  /// Jumlah data yang gagal dikirim (dicoba lagi nanti).
   final int failed;
 
   /// Putaran lain masih berjalan, jadi permintaan ini dijalankan setelahnya.
   final bool queued;
 
-  /// Jumlah transaksi yang dipulihkan dari cloud ke HP.
+  /// Jumlah data yang dipulihkan dari cloud ke HP.
   final int restored;
 
   /// Mengambil data dari cloud gagal (dicoba lagi otomatis).
@@ -41,11 +42,15 @@ class SyncService {
   SyncService({
     required this.repository,
     required this.cloud,
+    this.documents,
     this.timeout = const Duration(seconds: 15),
   });
 
   final SyncableTransactionRepository repository;
   final CloudTransactionService cloud;
+
+  /// Anggaran dan tagihan; null = hanya transaksi yang disinkronkan.
+  final SyncableDocumentStore? documents;
 
   /// Batas tunggu per transaksi. Saat offline, Future `set()` Firestore
   /// tidak selesai sampai online lagi; tanpa batas ini sinkronisasi macet.
@@ -88,6 +93,25 @@ class SyncService {
   /// server tidak bisa dihubungi. Mengembalikan jumlah yang dipulihkan.
   Future<int> restore() =>
       repository.restore(() => cloud.fetchAll().timeout(timeout));
+
+  /// Kirim perubahan anggaran dan tagihan, termasuk yang dihapus.
+  Future<({int sent, int failed})> pushDocuments() async {
+    final store = documents;
+    if (store == null) return (sent: 0, failed: 0);
+    return store.push((doc) {
+      final data = doc.data;
+      return (data == null
+              ? cloud.deleteDocument(doc.collection, doc.id)
+              : cloud.setDocument(doc.collection, doc.id, data))
+          .timeout(timeout);
+    });
+  }
+
+  /// Seperti [restore], untuk anggaran dan tagihan.
+  Future<int> restoreDocuments() async =>
+      await documents?.restore(
+          (collection) => cloud.fetchDocuments(collection).timeout(timeout)) ??
+      0;
 
   /// Hapus di cloud. Gagal (mis. offline) diabaikan: keterbatasan yang
   /// dicatat di laporan, hapus saat offline tidak disinkronkan.
@@ -152,15 +176,15 @@ class SyncingTransactionRepository implements SyncableTransactionRepository {
 
 /// Menentukan KAPAN sinkronisasi dijalankan:
 /// 1. saat dimulai (aplikasi dibuka / setelah login),
-/// 2. setelah transaksi ditambah/diedit (lewat [SyncingTransactionRepository]),
+/// 2. setelah transaksi, anggaran, atau tagihan berubah,
 /// 3. saat koneksi internet kembali ([onlineChanges] memancarkan `true`),
 /// 4. otomatis dengan jeda kalau putaran sebelumnya gagal ([retryDelay]).
 ///
-/// Satu putaran = kirim draft, lalu (sekali per login) pulihkan transaksi dari
+/// Satu putaran = kirim perubahan, lalu (sekali per login) pulihkan data dari
 /// cloud, supaya data mengikuti akun walaupun aplikasi dipasang ulang.
 ///
-/// Setelah ada yang berubah, [TransactionState.loadMonth] dipanggil supaya
-/// daftar transaksi dan "Status sinkron" ikut diperbarui.
+/// Setelah ada yang berubah, [TransactionState] dimuat ulang supaya daftar
+/// transaksi dan "Status sinkron" ikut diperbarui.
 class SyncController {
   SyncController({
     required this.service,
@@ -197,11 +221,16 @@ class SyncController {
 
   /// Data cloud sudah berhasil dipulihkan sejak login/aplikasi dibuka.
   bool _restored = false;
+  bool _documentsRestored = false;
+
+  /// Anggaran/tagihan baru dipulihkan, jadi layarnya juga perlu dimuat ulang.
+  bool _reloadAll = false;
 
   CloudTransactionService get cloud => service.cloud;
 
   void start() {
     repository.onChanged = schedule;
+    service.documents?.onChanged = schedule;
     repository.onDeleted = (id) => unawaited(service.deleteRemote(id));
     _onlineSub = onlineChanges?.listen((online) {
       if (!online) return;
@@ -251,31 +280,46 @@ class SyncController {
     } else {
       _nextRetry = retryDelay;
     }
-    if (result.sent > 0 || result.restored > 0) await transactions.loadMonth();
+    if (_reloadAll) {
+      _reloadAll = false;
+      await transactions.reloadAll();
+    } else if (result.sent > 0 || result.restored > 0) {
+      await transactions.loadMonth();
+    }
     return result;
   }
 
   Future<SyncResult> _runOnce() async {
-    var pushed = const SyncResult();
+    var sent = 0, failed = 0, restored = 0;
     try {
-      pushed = await service.syncDrafts();
+      final drafts = await service.syncDrafts();
+      final documents = await service.pushDocuments();
+      sent = drafts.sent + documents.sent;
+      failed = drafts.failed + documents.failed;
     } catch (e) {
       debugPrint('Sinkronisasi gagal: $e');
     }
-    if (_restored || _disposed) return pushed;
 
-    var restored = 0;
+    // Dipisah: kalau salah satu gagal, yang sudah berhasil tidak diunduh ulang.
     try {
-      restored = await service.restore();
-      _restored = true;
+      if (!_restored && !_disposed) {
+        restored += await service.restore();
+        _restored = true;
+      }
+      if (!_documentsRestored && !_disposed) {
+        final count = await service.restoreDocuments();
+        _documentsRestored = true;
+        _reloadAll = count > 0;
+        restored += count;
+      }
     } catch (e) {
       debugPrint('Pulihkan data dari cloud gagal, dicoba lagi nanti: $e');
     }
     return SyncResult(
-      sent: pushed.sent,
-      failed: pushed.failed,
+      sent: sent,
+      failed: failed,
       restored: restored,
-      restoreFailed: !_restored,
+      restoreFailed: !_restored || !_documentsRestored,
     );
   }
 
@@ -284,6 +328,8 @@ class SyncController {
     _timer?.cancel();
     _onlineSub?.cancel();
     if (repository.onChanged == schedule) repository.onChanged = null;
+    final documents = service.documents;
+    if (documents?.onChanged == schedule) documents?.onChanged = null;
     repository.onDeleted = null;
   }
 }

@@ -2,16 +2,20 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/budget.dart';
 import '../services/budget_repository.dart';
+import 'synced_tables.dart';
 
 /// [BudgetRepository] berbasis SQLite (tabel `budgets`).
 class SqliteBudgetRepository implements BudgetRepository {
-  SqliteBudgetRepository(this._database);
+  SqliteBudgetRepository(this._database, {this.onChanged});
 
   static const String table = 'budgets';
 
   /// Database akun yang sedang masuk (`AccountDatabases.current`). Ditanyakan
   /// di setiap operasi karena akunnya bisa berganti.
   final Future<Database> Function() _database;
+
+  /// Dipanggil setelah data berubah, supaya dikirim ke cloud.
+  final void Function()? onChanged;
 
   @override
   Future<List<Budget>> getByMonth(int year, int month) async {
@@ -35,11 +39,17 @@ class SqliteBudgetRepository implements BudgetRepository {
         whereArgs: [b.id],
       );
       if (count == 0) await txn.insert(table, b.toMap());
+      await SyncedTable.budgets.markPending(txn, where: 'id = ?', args: [b.id]);
     });
+    onChanged?.call();
   }
 
   @override
   Future<void> delete(String id) async {
-    await (await _database()).delete(table, where: 'id = ?', whereArgs: [id]);
+    await (await _database()).transaction((txn) async {
+      await SyncedTable.budgets.markPending(txn, where: 'id = ?', args: [id]);
+      await txn.delete(table, where: 'id = ?', whereArgs: [id]);
+    });
+    onChanged?.call();
   }
 }

@@ -12,6 +12,7 @@ import 'services/notification_service.dart';
 import 'services/recurring_expense_repository.dart';
 import 'services/report_service.dart';
 import 'services/sync_service.dart';
+import 'services/syncable_document_store.dart';
 import 'services/transaction_repository.dart';
 import 'storage/settings_storage.dart';
 import 'state/auth_state.dart';
@@ -39,6 +40,7 @@ class AppProviders extends StatelessWidget {
     this.authService,
     this.cloudServiceFactory,
     this.onlineChanges,
+    this.documentStore,
     this.notificationService,
   });
 
@@ -68,6 +70,9 @@ class AppProviders extends StatelessWidget {
   /// `true` saat koneksi internet kembali (dari connectivity_plus di
   /// main.dart). Memicu sinkronisasi draft. Null di test.
   final Stream<bool>? onlineChanges;
+
+  /// Anggaran dan tagihan yang ikut disinkronkan. Null di test.
+  final SyncableDocumentStore? documentStore;
 
   /// Notifikasi push (FCM). main.dart mengisi versi Firebase; null di test.
   final NotificationService? notificationService;
@@ -151,7 +156,11 @@ class AppProviders extends StatelessWidget {
             }
             previous?.dispose();
             return SyncController(
-              service: SyncService(repository: repo, cloud: cloud),
+              service: SyncService(
+                repository: repo,
+                cloud: cloud,
+                documents: documentStore,
+              ),
               repository: repo,
               transactions: transactions,
               onlineChanges: onlineChanges,

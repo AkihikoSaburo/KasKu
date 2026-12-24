@@ -53,4 +53,32 @@ class FakeCloudTransactionService implements CloudTransactionService {
   @override
   Stream<List<TransactionModel>> watchAll() =>
       Stream.value(docs.values.toList());
+
+  /// Dokumen selain transaksi: koleksi → id → isi.
+  final Map<String, Map<String, Map<String, dynamic>>> documents = {};
+
+  Future<void> _reach(String id) async {
+    if (offline) await Completer<void>().future;
+    await gate?.future;
+    if (rejectedIds.contains(id)) throw Exception('permission-denied');
+  }
+
+  @override
+  Future<void> setDocument(
+      String collection, String id, Map<String, dynamic> data) async {
+    await _reach(id);
+    (documents[collection] ??= {})[id] = data;
+  }
+
+  @override
+  Future<void> deleteDocument(String collection, String id) async {
+    await _reach(id);
+    documents[collection]?.remove(id);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchDocuments(String collection) async {
+    await _reach(collection);
+    return [...?documents[collection]?.values];
+  }
 }

@@ -3,13 +3,16 @@ rules_version = '2';
 // Struktur data:
 //   users/{uid}                    token FCM perangkat
 //   users/{uid}/transactions/{id}  TransactionModel.toJson()
+//   users/{uid}/budgets/{tahun-bulan-kategori}            Budget.toJson()
+//   users/{uid}/recurring_expenses/{id}                   RecurringExpense.toJson()
+//   users/{uid}/recurring_payments/{idTagihan_tahun-bulan} RecurringPayment.toJson()
 //
 // Setiap pengguna hanya boleh mengakses datanya sendiri, dan isi dokumen harus
 // sesuai model. Path yang tidak disebut di sini otomatis ditolak.
 //
-// Kalau field TransactionModel berubah, perbarui isValidTransaction() lalu
-// deploy rules SEBELUM merilis aplikasi. Kalau tidak, transaksi ditolak dan
-// tetap berstatus draft.
+// Kalau field model berubah, perbarui fungsi isValid...() di bawah lalu deploy
+// rules SEBELUM merilis aplikasi. Kalau tidak, data ditolak dan tidak pernah
+// tersinkron.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -53,6 +56,49 @@ service cloud.firestore {
         && isIsoDate(data.updatedAt);
     }
 
+    function isValidMonth(data) {
+      return data.year is int && data.year >= 2000 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12;
+    }
+
+    function isValidBudget(id, data) {
+      let fields = ['id', 'categoryId', 'year', 'month', 'limit'];
+      return data.keys().hasOnly(fields)
+        && data.keys().hasAll(fields)
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 100
+        && data.categoryId is string
+        && data.categoryId.size() > 0 && data.categoryId.size() <= 50
+        && isValidMonth(data)
+        && id == string(data.year) + '-' + string(data.month) + '-' + data.categoryId
+        && data.limit is number && data.limit >= 0;
+    }
+
+    function isValidRecurringExpense(id, data) {
+      let fields = ['id', 'name', 'amount', 'categoryId', 'dueDay', 'note', 'active'];
+      return data.keys().hasOnly(fields)
+        && data.keys().hasAll(fields)
+        && data.id == id
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 2000
+        && data.amount is number && data.amount > 0
+        && data.categoryId is string
+        && data.categoryId.size() > 0 && data.categoryId.size() <= 50
+        && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 31
+        && (data.note == null
+            || (data.note is string && data.note.size() <= 2000))
+        && data.active is bool;
+    }
+
+    function isValidRecurringPayment(id, data) {
+      let fields = ['recurringId', 'year', 'month', 'transactionId'];
+      return data.keys().hasOnly(fields)
+        && data.keys().hasAll(fields)
+        && data.recurringId is string && data.recurringId.size() > 0
+        && isValidMonth(data)
+        && id == data.recurringId + '_' + string(data.year) + '-' + string(data.month)
+        && data.transactionId is string && data.transactionId.size() > 0
+        && data.transactionId.size() <= 100;
+    }
+
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow create, update: if isOwner(uid)
@@ -62,6 +108,24 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
                               && isValidTransaction(transactionId, request.resource.data);
+      }
+
+      match /budgets/{budgetId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && isValidBudget(budgetId, request.resource.data);
+      }
+
+      match /recurring_expenses/{expenseId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && isValidRecurringExpense(expenseId, request.resource.data);
+      }
+
+      match /recurring_payments/{paymentId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && isValidRecurringPayment(paymentId, request.resource.data);
       }
     }
   }
